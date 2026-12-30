@@ -88,3 +88,5 @@ Decisions made while building, beyond those in section 11 of the brief. One line
 - **Freehand refuses a stroke that crosses itself or runs through an existing wall, and says why.** A stroke ending on a door or window gets its own message too. Unexpected errors are no longer caught silently.
   - Why: crossing walls without a corner where they meet break room derivation. Splitting walls where a stroke crosses them is a later improvement.
   - Open: the wall tool can still draw one wall across another. `crossingWalls` in shared is ready for it.
+- **`isVerified` checks only what is still unsure (one uncertainty pass) and does not plan questions.** The planner scores each candidate with one exact Sherman–Morrison step from the current covariance, then inverts afresh after each chosen question, so updates never pile up.
+  - Why: export gating runs on every change. On a 40-wall plan it took about 200 ms and now takes about 5 ms; planning takes about 10 ms. Both have timing tests.

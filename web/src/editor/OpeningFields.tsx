@@ -39,7 +39,8 @@ function NumberField({ opening, field, dispatch }: { opening: Opening; field: Fi
     setText(String(current))
   }
   const commit = () => {
-    const value = Number(text.replace(',', '.'))
+    // an empty field means "never mind", not 0
+    const value = text.trim() === '' ? Number.NaN : Number(text.replace(',', '.'))
     if (!Number.isFinite(value) || Math.round(value) === current) {
       setText(String(current))
       return

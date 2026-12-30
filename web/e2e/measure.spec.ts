@@ -40,6 +40,16 @@ test('a rectangle asks for two measurements, then export unlocks', async ({ page
   await expect(page.getByRole('heading', { name: 'The plan is verified' })).toBeVisible()
 })
 
+test('an L-shaped room asks for four measurements', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Wall', exact: true }).click()
+  await drawChain(page, testInfo, [[0, 0], [4000, 0], [4000, 1500], [2000, 1500], [2000, 3000], [0, 3000], [0, 0]])
+  await expect(page.locator('[data-wall-id]')).toHaveCount(6)
+  await expect(page.getByTestId('room-count')).toHaveText('1')
+  await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: 'Measure' }).click()
+  await expect(page.getByText('Measurement 1 of 4')).toBeVisible()
+})
+
 test('skip moves on to another wall', async ({ page }, testInfo) => {
   await rectangleThenMeasure(page, testInfo)
   const asked = await page.locator('[data-wall-id][data-state="asking"]').getAttribute('data-wall-id')
