@@ -37,3 +37,41 @@ test('a plan comes back exactly after the browser is closed and opened again', a
   await expect(again.getByText('Measurement 2 of 2')).toBeVisible()
   await second.close()
 })
+
+test('a wall added just before a reload is still there after it', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await expect(page.getByTestId('save-status')).toHaveText('Saved on this device')
+  await page.getByRole('button', { name: 'Wall', exact: true }).click()
+  await drawChain(page, testInfo, [[0, 0], [4000, 0], [4000, 3000], [0, 3000], [0, 0]])
+  await expect(page.getByTestId('save-status')).toHaveText('Saved on this device')
+  await drawChain(page, testInfo, [[0, 0], [2000, 1500]])
+  await expect(page.locator('[data-wall-id]')).toHaveCount(5)
+  // reload at once, inside the save delay
+  await page.reload()
+  await expect(page.getByTestId('save-status')).toHaveText('Saved on this device')
+  await expect(page.locator('[data-wall-id]')).toHaveCount(5)
+})
+
+test('a second tab that saves on top of the first is told so, and nothing is lost silently', async ({ page, context }, testInfo) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Wall', exact: true }).click()
+  await drawChain(page, testInfo, [[0, 0], [4000, 0], [4000, 3000], [0, 3000], [0, 0]])
+  await expect(page.getByTestId('save-status')).toHaveText('Saved on this device')
+
+  const other = await context.newPage()
+  await other.goto('/')
+  await expect(other.locator('[data-wall-id]')).toHaveCount(4)
+
+  // tab A adds a wall and saves; then tab B, still on the old version, adds another
+  await drawChain(page, testInfo, [[0, 0], [2000, 1500]])
+  await expect(page.getByTestId('save-status')).toHaveText('Saved on this device')
+  await other.getByRole('button', { name: 'Wall', exact: true }).click()
+  await drawChain(other, testInfo, [[4000, 0], [2000, 1500]])
+  await expect(other.getByTestId('save-status')).toContainText('Changed in another tab')
+
+  // what is stored is tab A's plan, not a silent mix
+  const fresh = await context.newPage()
+  await fresh.goto('/')
+  await expect(fresh.getByTestId('save-status')).toHaveText('Saved on this device')
+  await expect(fresh.locator('[data-wall-id]')).toHaveCount(5)
+})

@@ -81,3 +81,7 @@ Decisions made while building, beyond those in section 11 of the brief. One line
   - Why: ids mean nothing to the person holding the tape.
 - **A joined wall's tolerance is the sum of its two halves' tolerances.**
   - Why: the sum of two measurements is less certain than one measurement.
+- **Saved projects carry a revision number.** A save only lands on the revision this tab last saw. Otherwise the tab shows "Changed in another tab" and stops saving.
+  - Why: two tabs must never silently overwrite each other. Merging edits from two tabs is out of scope for Phase 1.
+- **When the page is hidden or closed with a save still pending, the plan is also written to localStorage.** On the next start it is recovered, but only on top of the same revision.
+  - Why: an IndexedDB write started in `pagehide` may never commit. localStorage writes at once.

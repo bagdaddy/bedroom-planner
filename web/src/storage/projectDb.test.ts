@@ -32,14 +32,25 @@ describe('projectDb', () => {
 
   it('a saved project loads back exactly, the last saved one first', async () => {
     const p = drawn()
-    await saveProject(blankProject())
-    await saveProject(p)
-    expect(await loadLastProject()).toEqual({ kind: 'loaded', project: p })
+    await saveProject(blankProject('p-other'), null)
+    expect(await saveProject(p, null)).toEqual({ kind: 'saved', rev: 1 })
+    expect(await loadLastProject()).toEqual({ kind: 'loaded', project: p, rev: 1 })
   })
 
   it('a damaged record is refused, not loaded', async () => {
     await putRaw({ id: 'p-local', floors: 'nope' })
     const r = await loadLastProject()
     expect(r.kind).toBe('invalid')
+  })
+
+  it('a save on top of an older revision is refused: another tab saved in between', async () => {
+    const p = drawn()
+    const first = await saveProject(p, null)
+    if (first.kind !== 'saved') throw new Error('expected saved')
+    // tab A and tab B both loaded rev 1; A saves first
+    expect(await saveProject({ ...p, name: 'A' }, first.rev)).toEqual({ kind: 'saved', rev: 2 })
+    expect(await saveProject({ ...p, name: 'B' }, first.rev)).toEqual({ kind: 'conflict' })
+    const r = await loadLastProject()
+    expect(r.kind === 'loaded' && r.project.name).toBe('A')
   })
 })
