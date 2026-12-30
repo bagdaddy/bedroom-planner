@@ -34,7 +34,9 @@ describe('uncertainty', () => {
     const expected = 1 / Math.sqrt(1 / 25 + 1 / 1e6)
     expect(Math.abs(u.sigma['w1']! - expected) / expected).toBeLessThan(0.01)
     expect(Math.abs(u.sigma['w3']! - expected) / expected).toBeLessThan(0.01)
-    expect(u.sigma['w2']!).toBeGreaterThan(500)
+    // the other direction is untouched: still the mean of two sketch priors
+    expect(Math.abs(u.sigma['w2']! - 1000 / Math.SQRT2)).toBeLessThan(7)
+    expect(Math.abs(u.sigma['w4']! - 1000 / Math.SQRT2)).toBeLessThan(7)
   })
 
   it('sigmaAfter predicts what typing a wall would do, without changing the floor', () => {
@@ -57,7 +59,11 @@ describe('uncertainty', () => {
   })
 
   it('a furniture L meets ±10 mm on every wall after four walls are typed', () => {
-    const f = prepared(L, [typed('w1', 6000), typed('w2', 3000), typed('w4', 2000), typed('w5', 3000)])
+    const furniture: Command[] = ['w1', 'w2', 'w3', 'w4', 'w5', 'w6'].map((wallId) => ({ type: 'setCarriesFurniture', wallId, value: true }))
+    const before = prepared(L, furniture)
+    expect(before.walls.every((w) => w.carriesFurniture)).toBe(true)
+    expect(freeDirections(before, 10)).toBe(4)
+    const f = prepared(L, [...furniture, typed('w1', 6000), typed('w2', 3000), typed('w4', 2000), typed('w5', 3000)])
     const u = uncertainty(f)
     for (const w of f.walls) expect(u.sigma[w.id]!).toBeLessThanOrEqual(10)
     expect(freeDirections(f, 10)).toBe(0)

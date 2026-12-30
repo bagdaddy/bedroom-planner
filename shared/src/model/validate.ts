@@ -99,9 +99,9 @@ function checkFloor(floor: Floor, path: string): ValidationIssue[] {
 
   const cornerIds = new Set(floor.corners.map((c) => c.id))
   issues.push(...checkMeasurements(floor, path, cornerIds), ...checkTypedAngles(floor, path))
-  if (floor.anchorCornerId !== undefined && !cornerIds.has(floor.anchorCornerId)) {
-    issues.push({ rule: 'anchor-exists', path: `${path}.anchorCornerId`, message: `anchor corner "${floor.anchorCornerId}" is not on this floor` })
-  }
+  floor.anchorCornerIds.forEach((a, ai) => {
+    if (!cornerIds.has(a)) issues.push({ rule: 'anchor-exists', path: `${path}.anchorCornerIds.${ai}`, message: `anchor corner "${a}" is not on this floor` })
+  })
   // A room override can raise a wall above the floor default, so openings are checked against the tallest.
   const tallest = Math.max(floor.wallHeight, ...Object.values(floor.roomHeights))
   const pairs = new Map<string, string>()

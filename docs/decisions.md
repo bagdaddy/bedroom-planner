@@ -65,3 +65,5 @@ Decisions made while building, beyond those in section 11 of the brief. One line
   - Why: near-hard snapped angles make H badly conditioned, and the rank-one updates lost precision. Typing one wall reported the perpendicular wall as known to ±2.5 mm.
 - **A typed corner angle is an interior angle.** The solver maps it onto its pair convention by whichever of a or 360 − a the drawing is nearer.
 - **The measurement loop watches room diagonals as well as walls, all at ±30 mm**, and asks a diagonal only when walls can't settle the room. A skip lasts for the session and is not stored in the model.
+- **The solver contract's revision 4 supersedes the two-stage fit:** one solve, values as first drawn, snapped angles near-exact. See `docs/solver-contract.md`.
+  - Why: the code review showed the room stretching by metres when typed walls disagreed by millimetres, and repeated solves drifting.

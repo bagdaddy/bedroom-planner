@@ -16,7 +16,7 @@ export type AnglePair = {
   drawn: number
   /** Snapped target, when the pair snaps. */
   snapTo?: number
-  /** Exactly two walls meet here (drawnAngle and snap are stored only for these). */
+  /** Exactly two walls meet here (drawn and snap are stored only for these). */
   twoWall: boolean
 }
 
@@ -61,7 +61,8 @@ export function anglePairs(floor: Floor): AnglePair[] {
       // Order by id so the stored drawn angle keeps its meaning however the walls turn.
       const [x, y] = [...walls].sort((p, q) => (p.w.id < q.w.id ? -1 : 1)) as [typeof walls[number], typeof walls[number]]
       const current = ccw(x.h, y.h)
-      const drawn = c.drawnAngle ?? current
+      // the stored angle counts only while the wall it was measured from is still at this corner
+      const drawn = c.drawn?.from === x.w.id ? c.drawn.deg : c.drawn?.from === y.w.id ? 360 - c.drawn.deg : current
       const snapTo = c.snapOff ? undefined : snapTarget(drawn)
       pairs.push({ corner: c.id, a: x.w.id, b: y.w.id, current, drawn, twoWall: true, ...(snapTo !== undefined ? { snapTo } : {}) })
       continue
@@ -118,7 +119,8 @@ export function components(floor: Floor): string[][] {
  */
 export function anchorOf(floor: Floor, comp: readonly string[]): string {
   const inComp = new Set(comp)
-  if (floor.anchorCornerId && inComp.has(floor.anchorCornerId)) return floor.anchorCornerId
+  const stored = floor.anchorCornerIds.find((a) => inComp.has(a))
+  if (stored) return stored
   const confirmed = floor.walls.find((w) => w.length.confirmed && inComp.has(w.from))
   if (confirmed) return confirmed.from
   const ref = floor.referencePoint

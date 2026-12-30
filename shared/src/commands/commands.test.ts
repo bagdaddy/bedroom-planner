@@ -184,7 +184,7 @@ describe('measurements and snaps', () => {
     p = ok(p, { type: 'setAnchor', floorId: 'f1', cornerId: 'c1' })
     p = ok(p, { type: 'deleteCorner', cornerId: 'c1' })
     expect(floor(p).measurements).toEqual([])
-    expect(floor(p).anchorCornerId).toBeUndefined()
+    expect(floor(p).anchorCornerIds).toEqual([])
   })
 
   it('snapOff sets the flag and clears the snap; snapOn clears the flag', () => {
@@ -202,13 +202,13 @@ describe('drawn angles', () => {
   it('moveCorner forgets the drawn angle and snap of the corner and its neighbours', () => {
     const base = rectangle(4000, 3000)
     const f = floor(base)
-    const marked = { ...base, floors: [{ ...f, corners: f.corners.map((c) => ({ ...c, drawnAngle: 90, snap: { to: 90, drawn: 89 } })) }] }
+    const marked = { ...base, floors: [{ ...f, corners: f.corners.map((c) => ({ ...c, drawn: { from: 'w1', deg: 90 }, snap: { to: 90, drawn: 89 } })) }] }
     const p = ok(marked, { type: 'moveCorner', cornerId: 'c2', x: 4100, y: 0 })
     for (const id of ['c1', 'c2', 'c3']) {
-      expect(corner(p, id).drawnAngle).toBeUndefined()
+      expect(corner(p, id).drawn).toBeUndefined()
       expect(corner(p, id).snap).toBeUndefined()
     }
-    expect(corner(p, 'c4').drawnAngle).toBe(90)
+    expect(corner(p, 'c4').drawn).toEqual({ from: 'w1', deg: 90 })
   })
 
   it('addWall from a corner with a typed angle succeeds and resets that angle', () => {

@@ -31,8 +31,11 @@ export const CornerSchema = z.object({
   snap: z.object({ to: finite, drawn: finite }).optional(),
   /** The user kept the drawn angle: never snap this corner. */
   snapOff: z.literal(true).optional(),
-  /** Two-wall corners: the angle as first drawn (CCW from the lower-id wall to the other), set by the solver. */
-  drawnAngle: finite.optional(),
+  /**
+   * Two-wall corners: the angle as first drawn, CCW from wall `from` to the other wall, set by the
+   * solver once. The solver aims soft angles and snap checks at it, so repeated solves never drift.
+   */
+  drawn: z.object({ from: id, deg: finite }).optional(),
 })
 export type Corner = z.infer<typeof CornerSchema>
 
@@ -58,6 +61,8 @@ export const WallSchema = z.object({
   thickness: DimSchema,
   carriesFurniture: z.boolean(),
   openings: z.array(OpeningSchema),
+  /** Unconfirmed walls: the length as first drawn, set by the solver once; its soft target. */
+  drawnLength: finite.optional(),
 })
 export type Wall = z.infer<typeof WallSchema>
 
@@ -83,8 +88,8 @@ export const FloorSchema = z.object({
   /** Optional per-room height override, keyed by derived room id. */
   roomHeights: z.record(z.string(), finite),
   measurements: z.array(MeasurementSchema).default([]),
-  /** The corner the plan grows away from; set by the solver at the first measurement. */
-  anchorCornerId: id.optional(),
+  /** Per separate group of walls, the corner it grows away from; set by the solver at its first measurement. */
+  anchorCornerIds: z.array(id).default([]),
 })
 export type Floor = z.infer<typeof FloorSchema>
 

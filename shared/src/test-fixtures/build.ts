@@ -38,6 +38,7 @@ export function polygonFloor(points: readonly Pt[], opts: { source?: Source; pre
     walls,
     roomHeights: {},
     measurements: [],
+    anchorCornerIds: [],
   }
 }
 

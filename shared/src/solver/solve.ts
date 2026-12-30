@@ -21,10 +21,14 @@ export type SolveResult =
 const RAD = 180 / Math.PI
 /** A wall shorter than this after solving has collapsed. */
 const MIN_WALL_MM = 1
+/** A not-square explanation is offered only if it bends the drawing at most this many times more than the least-bending one. */
+const PLAUSIBLE_COST_FACTOR = 3
+/** Absolute slack (in χ², i.e. squared σ) so near-zero costs still compare sensibly. */
+const PLAUSIBLE_COST_SLACK = 0.1
 /** Cause search gives up after this many re-solves. */
 const MAX_CAUSE_SOLVES = 40
 
-type Fit = { problem: Problem; x: Float64Array; converged: boolean; iterations: number; involved: Involved[] }
+type Fit = { problem: Problem; x: Float64Array; converged: boolean; iterations: number; involved: Involved[]; cost: number }
 
 function positions(p: Problem, x: Float64Array): Map<string, { x: number; y: number }> {
   const out = new Map(p.fixed)
@@ -32,18 +36,11 @@ function positions(p: Problem, x: Float64Array): Map<string, { x: number; y: num
   return out
 }
 
-/**
- * Two stages. First every term is weighted at its tolerance, the scale on which "contradiction"
- * is defined; with fully hard terms a contradiction is ill-posed and the fit runs away. Only if
- * that fit is consistent are hard terms tightened to their solve σ, starting from it.
- */
+/** One solve with hard terms at their tolerance: small disagreements are shared out, large ones exceed 2σ. */
 function fit(floor: Floor, opts: BuildOptions = {}): Fit {
   const problem = buildProblem(floor, opts)
-  const check = levenbergMarquardt(problem.terms, problem.x0, (t) => t.sigmaCheck)
-  const involved = violations(floor, problem, check.x)
-  if (!check.converged || involved.length > 0) return { problem, x: check.x, converged: check.converged, iterations: check.iterations, involved }
-  const tight = levenbergMarquardt(problem.terms, check.x)
-  return { problem, x: tight.x, converged: tight.converged, iterations: check.iterations + tight.iterations, involved: violations(floor, problem, tight.x) }
+  const r = levenbergMarquardt(problem.terms, problem.x0)
+  return { problem, x: r.x, converged: r.converged, iterations: r.iterations, involved: violations(floor, problem, r.x), cost: r.cost }
 }
 
 function termKind(t: Term): Involved['kind'] {
@@ -73,8 +70,11 @@ function violations(floor: Floor, problem: Problem, x: Float64Array): Involved[]
 export function solveFloor(floor: Floor): SolveResult {
   if (floor.walls.length === 0) return { ok: true, floor, snapped: [], iterations: 0 }
   const f = fit(floor)
-  if (!f.converged) return { ok: false, contradiction: { message: 'The plan did not settle; check for walls drawn on top of each other.', involved: [], causes: [] } }
-  if (f.involved.length > 0) return { ok: false, contradiction: explain(floor, f) }
+  if (!f.converged || f.involved.length > 0) {
+    const c = explain(floor, f)
+    if (f.converged || c.causes.length > 0) return { ok: false, contradiction: c }
+    return { ok: false, contradiction: { message: 'did not converge: the plan did not settle; check for walls drawn on top of each other.', involved: [], causes: [] } }
+  }
 
   const solved = applyFit(floor, f)
   const openingIssue = openingsThatNoLongerFit(solved)
@@ -96,29 +96,41 @@ function applyFit(floor: Floor, f: Fit): Floor {
     const a = geo.get(w.from)!
     const b = geo.get(w.to)!
     const next = Math.hypot(b.x - a.x, b.y - a.y)
-    return { ...w, length: dim(next, w.length.source), openings: w.openings.map((o) => followWall(o, w.length.value, next)) }
+    return {
+      ...w,
+      drawnLength: w.drawnLength ?? w.length.value,
+      length: dim(next, w.length.source),
+      openings: w.openings.map((o) => followWall(o, w.length.value, next)),
+    }
   })
   // Openings on confirmed walls only move if their wall's stored length changed (it did not), so they stay.
   const draft: Floor = { ...floor, corners, walls }
   const interior = interiorAngles(draft)
   const pairByCorner = new Map(f.problem.pairs.filter((p) => p.twoWall).map((p) => [p.corner, p]))
-  const firstConfirmed = floor.walls.find((w) => w.length.confirmed)
-  const anchor = floor.anchorCornerId ?? (firstConfirmed ? firstConfirmed.from : undefined)
   return {
     ...draft,
-    ...(anchor !== undefined ? { anchorCornerId: anchor } : {}),
+    anchorCornerIds: anchorsToKeep(floor),
     corners: corners.map((c) => {
       const pair = pairByCorner.get(c.id)
       const value = interior.get(c.id) ?? (pair ? pair.current : c.angle.value)
       const angle = c.angle.confirmed ? c.angle : { ...c.angle, value }
       if (!pair) return { ...c, angle }
       const { snap: _old, ...rest } = c
-      const drawnAngle = c.drawnAngle ?? pair.drawn
+      const drawn = { from: pair.a, deg: pair.drawn }
       return pair.snapTo !== undefined && !c.snapOff
-        ? { ...rest, angle, drawnAngle, snap: { to: fold(pair.snapTo), drawn: Math.round(fold(pair.drawn) * 10) / 10 } }
-        : { ...rest, angle, drawnAngle }
+        ? { ...rest, angle, drawn, snap: { to: fold(pair.snapTo), drawn: Math.round(fold(pair.drawn) * 10) / 10 } }
+        : { ...rest, angle, drawn }
     }),
   }
+}
+
+/** Stored anchors, plus one for each group of walls that has a typed wall but no anchor yet. */
+function anchorsToKeep(floor: Floor): string[] {
+  const added = components(floor)
+    .filter((comp) => !floor.anchorCornerIds.some((a) => comp.includes(a)))
+    .filter((comp) => floor.walls.some((w) => w.length.confirmed && comp.includes(w.from)))
+    .map((comp) => anchorOf(floor, comp))
+  return [...floor.anchorCornerIds, ...added]
 }
 
 /** Interior angle at each corner on a room boundary. */
@@ -169,22 +181,26 @@ function explain(floor: Floor, f: Fit): Contradiction {
     typoIds.push({ kind: cand.kind, id: cand.id, residual: cand.value - implied })
   }
 
-  // 2. A corner that is not square: freeing one snapped corner, or two joined by a wall, makes it fit.
+  // 2. A corner that is not square: freeing one snapped corner, or two joined by a wall, makes it
+  // fit. Only the explanations that bend the drawing least are offered.
   const candidates = snappedCornersNear(floor, f)
-  const singles = candidates.filter((c) => consistent({ free: new Set([c]) }))
-  for (const c of singles) {
-    const d = diagonalAcross(floor, c, null)
-    if (d) causes.push({ kind: 'not-square', cornerIds: [c], askDiagonal: d })
+  const found: { cause: Cause; cost: number }[] = []
+  for (const c of candidates) {
+    const g = consistent({ free: new Set([c]) })
+    const d = g && diagonalAcross(floor, c, null)
+    if (g && d) found.push({ cause: { kind: 'not-square', cornerIds: [c], askDiagonal: d }, cost: g.cost })
   }
-  if (singles.length === 0) {
+  if (found.length === 0) {
     const cand = new Set(candidates)
     for (const w of floor.walls) {
       if (!cand.has(w.from) || !cand.has(w.to)) continue
-      if (!consistent({ free: new Set([w.from, w.to]) })) continue
-      const d = diagonalAcross(floor, w.from, w.to) ?? diagonalAcross(floor, w.to, w.from)
-      if (d) causes.push({ kind: 'not-square', cornerIds: [w.from, w.to], askDiagonal: d })
+      const g = consistent({ free: new Set([w.from, w.to]) })
+      const d = g && (diagonalAcross(floor, w.from, w.to) ?? diagonalAcross(floor, w.to, w.from))
+      if (g && d) found.push({ cause: { kind: 'not-square', cornerIds: [w.from, w.to], askDiagonal: d }, cost: g.cost })
     }
   }
+  const least = Math.min(...found.map((x) => x.cost))
+  causes.push(...found.filter((x) => x.cost <= PLAUSIBLE_COST_FACTOR * least + PLAUSIBLE_COST_SLACK).sort((a, b) => a.cost - b.cost).map((x) => x.cause))
 
   const involved = [...typoIds, ...f.involved.filter((i) => !typoIds.some((t) => t.id === i.id))]
   const names = (typoIds.length > 0 ? typoIds : involved).map((i) => describe(floor, i)).join(', ')
@@ -212,8 +228,9 @@ function describe(floor: Floor, inv: Involved): string {
   return `${inv.kind} at ${inv.id}`
 }
 
-/** Components of the wall graph that hold a violated term. */
+/** Components of the wall graph that hold a violated term (all of them when the fit did not settle). */
 function touchedComponents(floor: Floor, f: Fit): string[][] {
+  if (!f.converged) return components(floor)
   const touched = new Set<string>()
   for (const inv of f.involved) {
     if (inv.kind === 'length' || inv.kind === 'measurement') endsOf(floor, inv).forEach((id) => touched.add(id))

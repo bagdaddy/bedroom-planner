@@ -67,9 +67,10 @@ export function mergeWalls(p: Project, cornerId: string): void {
     carriesFurniture: keep.carriesFurniture || gone.carriesFurniture,
     openings,
   }
+  delete merged.drawnLength
   floor.walls = floor.walls.filter((w) => w.id !== gone.id).map((w) => (w.id === keep.id ? merged : w))
   floor.corners = floor.corners.filter((c) => c.id !== cornerId)
   floor.measurements = floor.measurements.filter((m) => m.a !== cornerId && m.b !== cornerId)
-  if (floor.anchorCornerId === cornerId) delete floor.anchorCornerId
+  floor.anchorCornerIds = floor.anchorCornerIds.filter((x) => x !== cornerId)
   forgetDrawnAngle(floor, new Set([a, b]))
 }

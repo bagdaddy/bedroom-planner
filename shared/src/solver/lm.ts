@@ -7,6 +7,8 @@ export const MAX_ITERATIONS = 50
 export const STEP_TOLERANCE_MM = 0.01
 /** Also converged when an accepted step lowers the cost by less than this fraction. */
 export const COST_TOLERANCE = 1e-10
+/** A gradient this small, relative to the cost, counts as flat. */
+export const FLAT_GRADIENT = 1e-6
 
 export type LmResult = { x: Float64Array; iterations: number; converged: boolean; cost: number }
 
@@ -66,7 +68,8 @@ export function levenbergMarquardt(terms: readonly Term[], x0: Float64Array, sig
         lambda *= 10
       }
     }
-    if (!accepted) return { x, iterations: iter, converged: true, cost: current }
+    // no step lowers the cost: a minimum only if the gradient is (numerically) flat
+    if (!accepted) return { x, iterations: iter, converged: Math.max(...g.map(Math.abs)) <= FLAT_GRADIENT * (1 + current), cost: current }
   }
   return { x, iterations: MAX_ITERATIONS, converged: false, cost: current }
 }

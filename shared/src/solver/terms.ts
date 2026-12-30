@@ -1,19 +1,17 @@
 // Least-squares terms over corner positions. Each term is a residual r(x) with a σ; the solve
 // minimises Σ (r/σ)². Residuals are in mm (lengths) or radians (angles).
 import type { Floor } from '../model/schema'
+import { dim } from '../model/dim'
 import { anchorOf, anglePairs, components, otherEnd, snapTarget, wallsAt, type AnglePair } from './structure'
 import { heading } from '../geometry/vec'
 
 const DEG = Math.PI / 180
 
-/** σ of hard terms in the solve. */
-export const HARD_LENGTH_SIGMA_MM = 0.1
+/** σ of snapped or typed angles: near-exact, in the solve and for uncertainty. */
 export const HARD_ANGLE_SIGMA_RAD = 0.005 * DEG
-/** σ of the soft "keep the layout" angle term. */
-export const SOFT_ANGLE_SIGMA_RAD = 0.5 * DEG
 /** σ of a snapped corner that a cause search has set free. */
 export const FREE_ANGLE_SIGMA_RAD = 30 * DEG
-/** How well an unsnapped, untyped angle is known, for uncertainty only: a hand-drawn angle is rough. */
+/** How well an unsnapped, untyped angle is known: a hand-drawn angle is rough, a scanned one less so. */
 export const ROUGH_ANGLE_SIGMA_RAD = 5 * DEG
 export const SCANNED_ANGLE_SIGMA_RAD = 1 * DEG
 /** A snapped or typed angle off by more than this is a contradiction. */
@@ -28,11 +26,10 @@ export type Term = {
   kind: TermKind
   /** wall, measurement or corner id the term is about */
   ref: string
+  /** σ in the solve. Hard terms weigh at their tolerance, the scale contradictions are defined on (threshold = 2σ). */
   sigma: number
   /** σ for uncertainty: confirmed lengths at their tolerance, snapped angles stay near-exact. */
   sigmaInfo: number
-  /** σ for the consistency check, on the scale contradictions are defined: hard terms' threshold is 2 × this. */
-  sigmaCheck: number
   /** Hard terms are checked against `threshold` after the solve. */
   hard: boolean
   threshold: number
@@ -99,7 +96,6 @@ export function buildProblem(floor: Floor, opts: BuildOptions = {}): Problem {
     ref,
     sigma,
     sigmaInfo,
-    sigmaCheck: sigmaInfo,
     hard,
     threshold,
     residual: (x) => {
@@ -133,13 +129,16 @@ export function buildProblem(floor: Floor, opts: BuildOptions = {}): Problem {
     const id = `len:${w.id}`
     if (drop.has(id)) continue
     const hard = w.length.confirmed
-    terms.push(distanceTerm(id, 'length', w.id, w.from, w.to, w.length.value, hard ? HARD_LENGTH_SIGMA_MM : w.length.toleranceMm, w.length.toleranceMm, hard, 2 * w.length.toleranceMm))
+    // a soft length aims at its length as first drawn, so solving again does not drift
+    const target = hard ? w.length.value : (w.drawnLength ?? w.length.value)
+    const sigma = hard ? w.length.toleranceMm : dim(target, w.length.source).toleranceMm
+    terms.push(distanceTerm(id, 'length', w.id, w.from, w.to, target, sigma, sigma, hard, 2 * sigma))
   }
   for (const m of floor.measurements) {
     const id = `meas:${m.id}`
     if (drop.has(id) || !inGraph.has(m.a) || !inGraph.has(m.b)) continue
     const hard = m.value.confirmed
-    terms.push(distanceTerm(id, 'measurement', m.id, m.a, m.b, m.value.value, hard ? HARD_LENGTH_SIGMA_MM : m.value.toleranceMm, m.value.toleranceMm, hard, 2 * m.value.toleranceMm))
+    terms.push(distanceTerm(id, 'measurement', m.id, m.a, m.b, m.value.value, m.value.toleranceMm, m.value.toleranceMm, hard, 2 * m.value.toleranceMm))
   }
 
   const at = wallsAt(floor)
@@ -157,10 +156,13 @@ export function buildProblem(floor: Floor, opts: BuildOptions = {}): Problem {
     const typedTarget = Math.abs(pair.current - corner.angle.value) <= Math.abs(pair.current - (360 - corner.angle.value)) ? corner.angle.value : 360 - corner.angle.value
     const target = (typed ? typedTarget : snapped ? pair.snapTo! : pair.drawn) * DEG
     const hard = (typed || snapped) && !isFree
-    const sigma = isFree ? FREE_ANGLE_SIGMA_RAD : hard ? HARD_ANGLE_SIGMA_RAD : SOFT_ANGLE_SIGMA_RAD
-    const sigmaCheck = hard ? ANGLE_THRESHOLD_RAD / 2 : sigma
+    // a drawn angle is held only as well as it is known, so any measurement outweighs it
     const rough = corner.angle.source === 'sketch' || corner.angle.source === 'photo'
-    const sigmaInfo = hard || isFree ? sigma : rough ? ROUGH_ANGLE_SIGMA_RAD : SCANNED_ANGLE_SIGMA_RAD
+    const softSigma = rough ? ROUGH_ANGLE_SIGMA_RAD : SCANNED_ANGLE_SIGMA_RAD
+    // snapped or typed angles are near-exact: typed lengths absorb a disagreement at their own
+    // tolerance. Letting angles bend instead lets a taller room hide the offset (it stretches).
+    const sigma = isFree ? FREE_ANGLE_SIGMA_RAD : hard ? HARD_ANGLE_SIGMA_RAD : softSigma
+    const sigmaInfo = isFree ? sigma : hard ? HARD_ANGLE_SIGMA_RAD : softSigma
     const qa = otherEnd(wallById.get(pair.a)!, pair.corner)
     const qb = otherEnd(wallById.get(pair.b)!, pair.corner)
     terms.push({
@@ -169,7 +171,6 @@ export function buildProblem(floor: Floor, opts: BuildOptions = {}): Problem {
       ref: pair.corner,
       sigma,
       sigmaInfo,
-      sigmaCheck,
       hard,
       threshold: ANGLE_THRESHOLD_RAD,
       residual: (x) => {
@@ -200,7 +201,6 @@ export function buildProblem(floor: Floor, opts: BuildOptions = {}): Problem {
       ref: anchor,
       sigma: HARD_ANGLE_SIGMA_RAD,
       sigmaInfo: HARD_ANGLE_SIGMA_RAD,
-      sigmaCheck: ANGLE_THRESHOLD_RAD / 2,
       hard: true,
       threshold: ANGLE_THRESHOLD_RAD,
       residual: (x) => wrap(headingGrad(anchor, q, x).h - target),

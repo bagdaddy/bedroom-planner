@@ -21,6 +21,7 @@ export function blankProject(): Project {
         walls: [],
         roomHeights: {},
         measurements: [],
+        anchorCornerIds: [],
       },
     ],
   }

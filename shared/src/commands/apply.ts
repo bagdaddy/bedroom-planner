@@ -9,7 +9,7 @@ import { dist, projectOnSegment } from '../geometry/vec'
 import type { Command } from './types'
 import { solveFloor } from '../solver/solve'
 import { mergeWalls } from './merge'
-import { forgetDrawnAngle } from './drawn'
+import { forgetDrawnAngle, forgetDrawnLength } from './drawn'
 import { CommandError, cornerById, cornerOf, floorById, measurementById, openingById, wallById } from './lookup'
 
 export type ApplyResult = { ok: true; project: Project } | { ok: false; error: string }
@@ -66,6 +66,7 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
         walls: [],
         roomHeights: {},
         measurements: [],
+        anchorCornerIds: [],
       })
       return
     case 'setWallHeight':
@@ -89,7 +90,7 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
       floor.walls = floor.walls.filter((w) => w.from !== cmd.cornerId && w.to !== cmd.cornerId)
       floor.corners = floor.corners.filter((c) => c.id !== cmd.cornerId)
       floor.measurements = floor.measurements.filter((m) => m.a !== cmd.cornerId && m.b !== cmd.cornerId)
-      if (floor.anchorCornerId === cmd.cornerId) delete floor.anchorCornerId
+      floor.anchorCornerIds = floor.anchorCornerIds.filter((a) => a !== cmd.cornerId)
       return
     }
     case 'addWall': {
@@ -160,8 +161,7 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
     }
     case 'setAnchor': {
       const floor = floorById(p, cmd.floorId)
-      if (cmd.cornerId === null) delete floor.anchorCornerId
-      else floor.anchorCornerId = cmd.cornerId
+      floor.anchorCornerIds = cmd.cornerId === null ? [] : [cmd.cornerId, ...floor.anchorCornerIds.filter((a) => a !== cmd.cornerId)]
       return
     }
     case 'snapOff': {
@@ -201,6 +201,7 @@ function moveCorner(p: Project, cornerId: string, x: number, y: number): void {
     if (w.to === cornerId) touched.add(w.from)
   }
   forgetDrawnAngle(floor, touched)
+  forgetDrawnLength(floor, new Set(floor.walls.filter((w) => w.from === cornerId || w.to === cornerId).map((w) => w.id)))
   for (const wall of floor.walls) {
     if (wall.from !== cornerId && wall.to !== cornerId) continue
     if (wall.length.confirmed) continue
@@ -240,6 +241,8 @@ function splitWall(p: Project, cmd: Extract<Command, { type: 'splitWall' }>): vo
   wall.to = cmd.newCornerId
   wall.length = dim(cut, halfSource)
   wall.openings = firstOpenings
+  delete wall.drawnLength
+  forgetDrawnAngle(floor, new Set([wall.from, oldTo]))
   floor.walls.push({
     id: cmd.newWallId,
     from: cmd.newCornerId,

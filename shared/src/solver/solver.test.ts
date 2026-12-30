@@ -60,7 +60,7 @@ describe('ten test rooms', () => {
     expect(Math.abs(geomLen(f, 'w2') - (w2 + w4) / 2)).toBeLessThan(MM)
     expect(Math.abs(geomLen(f, 'w4') - (w2 + w4) / 2)).toBeLessThan(MM)
     expect(corner(f, 'c1')).toMatchObject({ x: 0, y: 0 })
-    expect(f.anchorCornerId).toBe('c1')
+    expect(f.anchorCornerIds).toEqual(['c1'])
     expectInvariant(f)
   })
 
@@ -195,6 +195,10 @@ describe('contradictions', () => {
     const L: Pt[] = [[0, 0], [6000, 0], [6000, 3000], [3000, 3000], [3000, 5000], [0, 5000]]
     const r = solveFloor(setup(L, [typed('w1', 6000), typed('w5', 6500)]))
     expect(r.ok).toBe(false)
+    if (r.ok) return
+    // w1 = w3 + w5 forces w3 to -500 mm: the collapsing wall and the typed value to recheck are named
+    expect(r.contradiction.involved.map((i) => i.id)).toEqual(expect.arrayContaining(['w3', 'w5']))
+    expect(r.contradiction.causes.some((c) => c.kind === 'typo' && c.id === 'w5')).toBe(true)
   })
 
   it('at command level a contradiction leaves the history untouched', () => {
@@ -231,10 +235,10 @@ describe('solver rules', () => {
 
   it('the anchor is the first confirmed wall in time, and stays put', () => {
     const step1 = solved(solveFloor(setup(WOBBLY_RECT, [typed('w3', 4100)])))
-    expect(step1.anchorCornerId).toBe('c3')
+    expect(step1.anchorCornerIds).toEqual(['c3'])
     const c3 = corner(step1, 'c3')
     const step2 = solved(solveFloor(applyAll(step1, [typed('w2', 3100)])))
-    expect(step2.anchorCornerId).toBe('c3')
+    expect(step2.anchorCornerIds).toEqual(['c3'])
     expect(corner(step2, 'c3')).toMatchObject({ x: c3.x, y: c3.y })
   })
 

@@ -7,7 +7,7 @@ function emptyProject(): Project {
     id: 'p',
     name: 'x',
     startedFrom: 'sketch',
-    floors: [{ id: 'f1', name: 'F', elevation: 0, wallHeight: 2700, slabThickness: 200, referencePoint: { x: 0, y: 0 }, corners: [], walls: [], roomHeights: {}, measurements: [] }],
+    floors: [{ id: 'f1', name: 'F', elevation: 0, wallHeight: 2700, slabThickness: 200, referencePoint: { x: 0, y: 0 }, corners: [], walls: [], roomHeights: {}, measurements: [], anchorCornerIds: [] }],
   }
 }
 

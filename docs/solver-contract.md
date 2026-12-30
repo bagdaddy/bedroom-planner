@@ -129,3 +129,28 @@ previewMeasurement(project, floorId, target: { wallId } | { measurementId }, val
    - **Free-direction count:** the number of eigenvalues of the wall-length covariance above (30 mm)².
    - **Test 10:** every angle is more than 3° from a multiple of 45°.
 7. **`sigmaAfter`** takes `{ wallId } | { a, b }` candidates, so a diagonal can be ranked. ml-matrix is recorded in `decisions.md`.
+
+## Revision 4 (after the code review of da22817)
+
+What changed, and why:
+
+1. **One solve, not two stages.**
+   - Typed lengths and measurements weigh at their own tolerance. Snapped or typed angles are near-exact (0.005°). A disagreement between typed values is absorbed by those values, and it is a contradiction when one is off by more than 2 × its tolerance.
+   - The two-stage fit held snapped angles at 0.005° against sketch lengths at 1000 mm. When typed walls disagreed by a few millimetres, the cheapest fix was to stretch the room by metres, and the solve still reported ok.
+   - Letting angles bend instead has the same flaw, because a taller room needs less bend to hide the same offset.
+2. **Soft targets are the values as first drawn.**
+   - `Wall.drawnLength` and `Corner.drawn = { from: wallId, deg }` are written by the first solve and cleared when the user re-draws.
+   - Soft lengths and angles aim at them, so the result depends only on drawn and measured values. Solving again changes nothing (within 0.01 mm).
+   - Earlier, every solve overwrote the sketch lengths it would aim at next time, so the plan crept.
+   - The drawn angle names the wall it is measured from. It is ignored once that wall no longer meets the corner, which happens after `splitWall`.
+3. **Unsnapped drawn angles weigh at their real accuracy:** 5° for sketch or photo, 1° for scanned or file. Any measurement outweighs them.
+4. **Anchors:** `Floor.anchorCornerIds` holds one per separate group of walls, kept from that group's first typed wall.
+5. **Not converging:**
+   - LM counts a run where no step is accepted as converged only when the gradient is flat.
+   - A solve that does not converge still searches for typo causes. It reports `did not converge` only when none is found.
+6. **Not-square causes are ranked by how much they bend the drawing** (the fit's χ²). Only those within 3 × the least-bending one, plus 0.1, are offered.
+7. **API as built:**
+   - `uncertainty(floor)` returns the σ per wall, the covariance and the information matrix.
+   - `distanceSigma` and `covarianceAfter` cover any corner pair.
+   - `needsConfirmation` (the LiDAR 50 mm rule) lives in `shared/src/measure/loop.ts`.
+   - The answer preview is `web/src/measure/answer.ts`. It runs the raw command and then `solveFloor`.

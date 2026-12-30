@@ -25,7 +25,7 @@ describe('validateProject', () => {
   it('accepts a diagonal measurement and an anchor', () => {
     const input = broken((p) => {
       p.floors[0]!.measurements.push({ id: 'm1', a: 'c1', b: 'c3', value: dim(5000, 'typed') })
-      p.floors[0]!.anchorCornerId = 'c1'
+      p.floors[0]!.anchorCornerIds = ['c1']
     })
     expect(validateProject(input).ok).toBe(true)
   })
@@ -91,7 +91,7 @@ describe('validateProject', () => {
     ['measurement between one corner', (p: Project) => { p.floors[0]!.measurements.push({ id: 'm1', a: 'c1', b: 'c1', value: dim(5000, 'typed') }) }, 'measurement-distinct-corners'],
     ['measurement with zero value', (p: Project) => { p.floors[0]!.measurements.push({ id: 'm1', a: 'c1', b: 'c3', value: dim(0, 'typed') }) }, 'measurement-positive'],
     ['measurement id clashing with a wall', (p: Project) => { p.floors[0]!.measurements.push({ id: 'w1', a: 'c1', b: 'c3', value: dim(5000, 'typed') }) }, 'unique-id'],
-    ['anchor on a missing corner', (p: Project) => { p.floors[0]!.anchorCornerId = 'zz' }, 'anchor-exists'],
+    ['anchor on a missing corner', (p: Project) => { p.floors[0]!.anchorCornerIds = ['zz'] }, 'anchor-exists'],
     ['typed angle at a three-wall corner', (p: Project) => {
       const f = p.floors[0]!
       f.corners.push({ id: 'c9', x: 2000, y: 1500, angle: dim(90, 'sketch') })
