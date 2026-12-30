@@ -182,3 +182,39 @@ describe('doubted values (re-review)', () => {
     expect(f.recheck).toEqual([])
   })
 })
+
+describe('furniture walls (I4-3)', () => {
+  const RECT: Pt[] = [[0, 0], [4000, 0], [4000, 3000], [0, 3000]]
+  const typed = (wallId: string, value: number): Command => ({ type: 'setLength', wallId, value, source: 'typed' })
+  const furniture = (wallId: string, value = true): Command => ({ type: 'setCarriesFurniture', wallId, value })
+
+  /** Two walls typed: the rectangle is verified by inference, w3 and w4 never measured. */
+  function inferred(): Floor {
+    const f = solved(apply(polygonFloor(RECT), [typed('w1', 4000), typed('w2', 3000)]))
+    expect(isVerified(f)).toBe(true)
+    return f
+  }
+
+  it('a plan with an unconfirmed furniture wall cannot be verified, though the solver infers it', () => {
+    const f = apply(inferred(), [furniture('w3')])
+    expect(isVerified(f)).toBe(false)
+    const plan = measurePlan(f)
+    expect(plan.unsure).toContain('w3')
+    expect(plan.questions[0]).toMatchObject({ kind: 'wall', wallId: 'w3' })
+  })
+
+  it('skipping it leaves the plan unverified', () => {
+    const plan = measurePlan(apply(inferred(), [furniture('w3')]), new Set(['w3']))
+    expect(plan.unsure).toContain('w3')
+  })
+
+  it('typing it verifies, and so does a laser value', () => {
+    const marked = apply(inferred(), [furniture('w3')])
+    expect(isVerified(solved(apply(marked, [typed('w3', 4000)])))).toBe(true)
+    expect(isVerified(solved(apply(marked, [{ type: 'setLength', wallId: 'w3', value: 4000, source: 'laser' }])))).toBe(true)
+  })
+
+  it('unmarking the wall verifies the plan again', () => {
+    expect(isVerified(apply(inferred(), [furniture('w3'), furniture('w3', false)]))).toBe(true)
+  })
+})

@@ -176,10 +176,16 @@ function questionKeyOf(q: Question): string {
   return q.kind === 'wall' ? q.wallId : [q.a, q.b].sort().join('~')
 }
 
-/** The floor's doubted values that still exist (a wall id, or a diagonal between two corners). */
+/**
+ * Values that must be measured whatever the rest implies: doubted values that still exist (a wall
+ * id, or a diagonal between two corners), and furniture walls not yet typed or laser-measured
+ * (I4-3: a furniture wall is never trusted to inference).
+ */
 function doubted(floor: Floor): string[] {
   const corners = new Set(floor.corners.map((c) => c.id))
-  return floor.recheck.filter((k) => (k.includes('~') ? k.split('~').every((c) => corners.has(c)) : floor.walls.some((w) => w.id === k)))
+  const doubts = floor.recheck.filter((k) => (k.includes('~') ? k.split('~').every((c) => corners.has(c)) : floor.walls.some((w) => w.id === k)))
+  const furniture = floor.walls.filter((w) => w.carriesFurniture && !w.length.confirmed).map((w) => w.id)
+  return [...new Set([...doubts, ...furniture])]
 }
 
 /** Wall ids and diagonal keys not yet within their target: one uncertainty pass, no planning. */
