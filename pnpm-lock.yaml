@@ -20,6 +20,9 @@ importers:
       globals:
         specifier: ^17.15.1
         version: 17.15.1
+      tsx:
+        specifier: 4.23.18
+        version: 4.23.18
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -64,6 +67,9 @@ importers:
 
   shared:
     dependencies:
+      '@tarikjabiri/dxf':
+        specifier: 2.10.1
+        version: 2.10.1
       immer:
         specifier: ^11.2.26
         version: 11.2.26
@@ -695,6 +701,10 @@ packages:
 
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
+
+  '@tarikjabiri/dxf@2.10.1':
+    resolution: {integrity: sha512-/o3zhCwCA1wZ+LJiMSE8wgQ/20GXDQEIZ0o8co9WXCCBgIyhDx6htX6AgakGoxAO5+Edx4gSVThLsJmOeSzkDg==}
+    engines: {node: '>=18'}
 
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
@@ -2595,6 +2605,8 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
+
+  '@tarikjabiri/dxf@2.10.1': {}
 
   '@testing-library/dom@10.4.2':
     dependencies:
