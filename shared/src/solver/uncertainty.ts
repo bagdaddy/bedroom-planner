@@ -2,7 +2,8 @@
 import { EigenvalueDecomposition, Matrix } from 'ml-matrix'
 import type { Floor } from '../model/schema'
 import { buildProblem, type Problem } from './terms'
-import { covariance } from './lm'
+import { information } from './lm'
+import { inverse } from 'ml-matrix'
 import { dim } from '../model/dim'
 
 export type Candidate = { wallId: string } | { a: string; b: string }
@@ -14,6 +15,8 @@ export type Uncertainty = {
   /** 1σ per wall length, mm. */
   sigma: Record<string, number>
   covariance: Matrix
+  /** The information matrix the covariance inverts; measurements are added here, not by rank-one updates (H is badly conditioned). */
+  information: Matrix
   problem: Problem
 }
 
@@ -65,22 +68,35 @@ function sigmas(floor: Floor, problem: Problem, C: Matrix): Record<string, numbe
 /** Uncertainty at the floor's current geometry (solve first for meaningful numbers). */
 export function uncertainty(floor: Floor): Uncertainty {
   const problem = buildProblem(floor)
-  const C = covariance(problem.terms, problem.x0)
-  return { sigma: sigmas(floor, problem, C), covariance: C, problem }
+  const H = information(problem.terms, problem.x0)
+  const C = inverse(H)
+  return { sigma: sigmas(floor, problem, C), covariance: C, information: H, problem }
 }
 
-/** σ per wall after the candidates are measured (typed, ±5 mm), by rank-one updates. */
-export function sigmaAfter(floor: Floor, candidates: readonly Candidate[], base: Uncertainty = uncertainty(floor)): Record<string, number> {
-  let C = base.covariance
+/** 1σ of the distance between two corners under covariance C. */
+export function distanceSigma(floor: Floor, base: Uncertainty, a: string, b: string, C: Matrix = base.covariance): number {
+  return Math.sqrt(Math.max(0, quad(C, distanceGradient(base.problem, floor, a, b))))
+}
+
+/** Covariance after the candidates are measured (typed, ±5 mm): their information added to H, inverted again. */
+export function covarianceAfter(floor: Floor, candidates: readonly Candidate[], base: Uncertainty = uncertainty(floor)): Matrix {
+  if (candidates.length === 0) return base.covariance
+  const H = base.information.clone()
+  const w = 1 / (TYPED_SIGMA_MM * TYPED_SIGMA_MM)
   for (const cand of candidates) {
     const [a, b] = endsOf(floor, cand)
     const g = distanceGradient(base.problem, floor, a, b)
-    const gv = Matrix.columnVector(Array.from(g))
-    const Cg = C.mmul(gv)
-    const denom = TYPED_SIGMA_MM * TYPED_SIGMA_MM + quad(C, g)
-    C = C.sub(Cg.mmul(Cg.transpose()).div(denom))
+    for (let i = 0; i < g.length; i++) {
+      if (g[i] === 0) continue
+      for (let j = 0; j < g.length; j++) if (g[j] !== 0) H.set(i, j, H.get(i, j) + w * g[i]! * g[j]!)
+    }
   }
-  return sigmas(floor, base.problem, C)
+  return inverse(H)
+}
+
+/** σ per wall after the candidates are measured. */
+export function sigmaAfter(floor: Floor, candidates: readonly Candidate[], base: Uncertainty = uncertainty(floor)): Record<string, number> {
+  return sigmas(floor, base.problem, covarianceAfter(floor, candidates, base))
 }
 
 /** How many independent wall-length directions are still wider than `thresholdMm` (1σ). */

@@ -59,3 +59,9 @@ Decisions made while building, beyond those in section 11 of the brief. One line
   - Why: the fit may push the conflict into the angles. The user still needs to hear "w1 and w3 cannot both be true".
 - **Merging collinear walls belongs to W1-4** (freehand to straight walls), not to the solver.
   - Why: the solver keeps wall ids stable. Merging changes topology and is a drawing action.
+- **Uncertainty weights unsnapped, untyped angles at their real accuracy:** 5° for sketch or photo angles, 1° for scanned or file angles. The solve still uses 0.5°.
+  - Why: 0.5° only keeps the layout steady. Used as uncertainty, it made a room with no square corner look settled once its sides were typed, so nobody was asked for the diagonal.
+- **Measurements are added to the information matrix, which is then inverted again** (no rank-one covariance updates).
+  - Why: near-hard snapped angles make H badly conditioned, and the rank-one updates lost precision. Typing one wall reported the perpendicular wall as known to ±2.5 mm.
+- **A typed corner angle is an interior angle.** The solver maps it onto its pair convention by whichever of a or 360 − a the drawing is nearer.
+- **The measurement loop watches room diagonals as well as walls, all at ±30 mm**, and asks a diagonal only when walls can't settle the room. A skip lasts for the session and is not stored in the model.

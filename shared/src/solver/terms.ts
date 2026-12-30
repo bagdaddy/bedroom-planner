@@ -13,6 +13,9 @@ export const HARD_ANGLE_SIGMA_RAD = 0.005 * DEG
 export const SOFT_ANGLE_SIGMA_RAD = 0.5 * DEG
 /** σ of a snapped corner that a cause search has set free. */
 export const FREE_ANGLE_SIGMA_RAD = 30 * DEG
+/** How well an unsnapped, untyped angle is known, for uncertainty only: a hand-drawn angle is rough. */
+export const ROUGH_ANGLE_SIGMA_RAD = 5 * DEG
+export const SCANNED_ANGLE_SIGMA_RAD = 1 * DEG
 /** A snapped or typed angle off by more than this is a contradiction. */
 export const ANGLE_THRESHOLD_RAD = 0.5 * DEG
 
@@ -149,10 +152,15 @@ export function buildProblem(floor: Floor, opts: BuildOptions = {}): Problem {
     const typed = pair.twoWall && corner.angle.confirmed
     const snapped = pair.snapTo !== undefined
     const isFree = free.has(pair.corner)
-    const target = (typed ? corner.angle.value : snapped ? pair.snapTo! : pair.drawn) * DEG
+    // A typed angle is an interior angle; the pair measures CCW from its lower-id wall, which is
+    // either that angle or its complement to 360. Take whichever the drawing is nearer.
+    const typedTarget = Math.abs(pair.current - corner.angle.value) <= Math.abs(pair.current - (360 - corner.angle.value)) ? corner.angle.value : 360 - corner.angle.value
+    const target = (typed ? typedTarget : snapped ? pair.snapTo! : pair.drawn) * DEG
     const hard = (typed || snapped) && !isFree
     const sigma = isFree ? FREE_ANGLE_SIGMA_RAD : hard ? HARD_ANGLE_SIGMA_RAD : SOFT_ANGLE_SIGMA_RAD
     const sigmaCheck = hard ? ANGLE_THRESHOLD_RAD / 2 : sigma
+    const rough = corner.angle.source === 'sketch' || corner.angle.source === 'photo'
+    const sigmaInfo = hard || isFree ? sigma : rough ? ROUGH_ANGLE_SIGMA_RAD : SCANNED_ANGLE_SIGMA_RAD
     const qa = otherEnd(wallById.get(pair.a)!, pair.corner)
     const qb = otherEnd(wallById.get(pair.b)!, pair.corner)
     terms.push({
@@ -160,7 +168,7 @@ export function buildProblem(floor: Floor, opts: BuildOptions = {}): Problem {
       kind: 'angle',
       ref: pair.corner,
       sigma,
-      sigmaInfo: sigma,
+      sigmaInfo,
       sigmaCheck,
       hard,
       threshold: ANGLE_THRESHOLD_RAD,

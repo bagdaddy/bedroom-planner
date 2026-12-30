@@ -71,9 +71,13 @@ export function levenbergMarquardt(terms: readonly Term[], x0: Float64Array, sig
   return { x, iterations: MAX_ITERATIONS, converged: false, cost: current }
 }
 
-/** Covariance of the unknowns, with confirmed terms weighted at their own tolerance. */
-export function covariance(terms: readonly Term[], x: Float64Array): Matrix {
+/** Information matrix of the unknowns, with confirmed terms weighted at their own tolerance. */
+export function information(terms: readonly Term[], x: Float64Array): Matrix {
   const { H } = normalEquations(terms, x, (t) => t.sigmaInfo)
   for (let i = 0; i < x.length; i++) H.set(i, i, H.get(i, i) + 1e-12)
-  return inverse(H)
+  return H
+}
+
+export function covariance(terms: readonly Term[], x: Float64Array): Matrix {
+  return inverse(information(terms, x))
 }

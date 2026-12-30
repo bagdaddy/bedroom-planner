@@ -257,6 +257,14 @@ describe('solver rules', () => {
     }
   })
 
+  it('typed corner angles are interior angles, whichever way the walls were drawn', () => {
+    const f = polygonFloor([[0, 0], [4000, 0], [4000, 3000], [0, 3000]], { source: 'typed' })
+    expect(solveFloor(f).ok).toBe(true)
+    const L = polygonFloor([[0, 0], [6000, 0], [6000, 3000], [3000, 3000], [3000, 5000], [0, 5000]])
+    const typedNotch = { ...L, corners: L.corners.map((c) => (c.id === 'c4' ? { ...c, angle: dim(270, 'typed') } : c)) }
+    expect(solveFloor(typedNotch).ok).toBe(true)
+  })
+
   it('corners with no walls are left alone', () => {
     const f0 = applyAll(setup(WOBBLY_RECT), [{ type: 'addCorner', floorId: 'f1', corner: { id: 'lone', x: 9000, y: 9000 } }])
     const f = solved(solveFloor(f0))
