@@ -64,6 +64,9 @@ importers:
 
   shared:
     dependencies:
+      immer:
+        specifier: ^11.2.26
+        version: 11.2.26
       zod:
         specifier: ^4.6.7
         version: 4.6.7

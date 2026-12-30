@@ -1,0 +1,198 @@
+// applyCommand: the only way to get a changed Project. Pure: returns a new, deep-frozen project
+// (Immer structural sharing) or an error, and never touches its input.
+import { produce } from 'immer'
+import type { Project, Wall, Floor } from '../model/schema'
+import { dim } from '../model/dim'
+import { validateProject } from '../model/validate'
+import { derivedDim, followWall, startFromWallStart } from '../model/openings'
+import { dist, projectOnSegment } from '../geometry/vec'
+import type { Command } from './types'
+import { CommandError, cornerById, cornerOf, floorById, openingById, wallById } from './lookup'
+
+export type ApplyResult = { ok: true; project: Project } | { ok: false; error: string }
+
+const DEFAULT_THICKNESS_MM = 100
+const DEFAULT_WALL_HEIGHT_MM = 2700
+const DEFAULT_SLAB_MM = 200
+/** A split point must lie this close to the wall. */
+const ON_WALL_MM = 1
+
+export function applyCommand(project: Project, cmd: Command): ApplyResult {
+  try {
+    const next = cmd.type === 'batch' ? applyBatch(project, cmd.commands) : produce(project, (draft) => run(draft, cmd))
+    if (next === project) return { ok: true, project }
+    const check = validateProject(next)
+    if (!check.ok) {
+      return { ok: false, error: check.issues.map((i) => `[${i.rule}] ${i.message}`).join('; ') }
+    }
+    return { ok: true, project: next }
+  } catch (error) {
+    if (error instanceof CommandError) return { ok: false, error: error.message }
+    throw error
+  }
+}
+
+function applyBatch(project: Project, commands: readonly Command[]): Project {
+  let current = project
+  for (const c of commands) {
+    const r = applyCommand(current, c)
+    if (!r.ok) throw new CommandError(r.error)
+    current = r.project
+  }
+  return current
+}
+
+function wallLength(floor: Floor, wall: Wall): number {
+  return dist(cornerOf(floor, wall.from), cornerOf(floor, wall.to))
+}
+
+function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
+  switch (cmd.type) {
+    case 'renameProject':
+      p.name = cmd.name
+      return
+    case 'addFloor':
+      p.floors.push({
+        id: cmd.floor.id,
+        name: cmd.floor.name,
+        elevation: cmd.floor.elevation,
+        wallHeight: cmd.floor.wallHeight ?? DEFAULT_WALL_HEIGHT_MM,
+        slabThickness: cmd.floor.slabThickness ?? DEFAULT_SLAB_MM,
+        referencePoint: { x: 0, y: 0 },
+        corners: [],
+        walls: [],
+        roomHeights: {},
+      })
+      return
+    case 'setWallHeight':
+      floorById(p, cmd.floorId).wallHeight = cmd.value
+      return
+    case 'setRoomHeight': {
+      const f = floorById(p, cmd.floorId)
+      if (cmd.value === null) delete f.roomHeights[cmd.roomId]
+      else f.roomHeights[cmd.roomId] = cmd.value
+      return
+    }
+    case 'addCorner':
+      floorById(p, cmd.floorId).corners.push({ ...cmd.corner, angle: dim(90, cmd.source ?? 'sketch') })
+      return
+    case 'moveCorner':
+      return moveCorner(p, cmd.cornerId, cmd.x, cmd.y)
+    case 'deleteCorner': {
+      const { floor } = cornerById(p, cmd.cornerId)
+      floor.walls = floor.walls.filter((w) => w.from !== cmd.cornerId && w.to !== cmd.cornerId)
+      floor.corners = floor.corners.filter((c) => c.id !== cmd.cornerId)
+      return
+    }
+    case 'addWall': {
+      const floor = floorById(p, cmd.floorId)
+      const source = cmd.source ?? 'sketch'
+      const a = cornerOf(floor, cmd.wall.from)
+      const b = cornerOf(floor, cmd.wall.to)
+      floor.walls.push({
+        id: cmd.wall.id,
+        from: cmd.wall.from,
+        to: cmd.wall.to,
+        length: dim(dist(a, b), source),
+        thickness: dim(cmd.wall.thickness ?? DEFAULT_THICKNESS_MM, source),
+        carriesFurniture: false,
+        openings: [],
+      })
+      return
+    }
+    case 'deleteWall': {
+      const { floor } = wallById(p, cmd.wallId)
+      floor.walls = floor.walls.filter((w) => w.id !== cmd.wallId)
+      return
+    }
+    case 'splitWall':
+      return splitWall(p, cmd)
+    case 'setLength': {
+      const { wall } = wallById(p, cmd.wallId)
+      const old = wall.length.value
+      wall.length = dim(cmd.value, cmd.source)
+      wall.openings = wall.openings.map((o) => followWall(o, old, cmd.value))
+      return
+    }
+    case 'setThickness':
+      wallById(p, cmd.wallId).wall.thickness = dim(cmd.value, cmd.source)
+      return
+    case 'setCarriesFurniture':
+      wallById(p, cmd.wallId).wall.carriesFurniture = cmd.value
+      return
+    case 'addOpening':
+      wallById(p, cmd.wallId).wall.openings.push(cmd.opening)
+      return
+    case 'updateOpening':
+      Object.assign(openingById(p, cmd.openingId).opening, cmd.patch)
+      return
+    case 'setOpeningOffset': {
+      const { opening } = openingById(p, cmd.openingId)
+      opening.offset = dim(cmd.value, cmd.source)
+      if (cmd.anchorCorner !== undefined) opening.anchorCorner = cmd.anchorCorner
+      return
+    }
+    case 'setOpeningWidth':
+      openingById(p, cmd.openingId).opening.width = dim(cmd.value, cmd.source)
+      return
+    case 'deleteOpening': {
+      const { wall } = openingById(p, cmd.openingId)
+      wall.openings = wall.openings.filter((o) => o.id !== cmd.openingId)
+      return
+    }
+  }
+}
+
+function moveCorner(p: Project, cornerId: string, x: number, y: number): void {
+  const { floor, corner } = cornerById(p, cornerId)
+  corner.x = x
+  corner.y = y
+  for (const wall of floor.walls) {
+    if (wall.from !== cornerId && wall.to !== cornerId) continue
+    if (wall.length.confirmed) continue
+    const old = wall.length.value
+    const next = wallLength(floor, wall)
+    wall.length = dim(next, wall.length.source)
+    wall.openings = wall.openings.map((o) => followWall(o, old, next))
+  }
+}
+
+function splitWall(p: Project, cmd: Extract<Command, { type: 'splitWall' }>): void {
+  const { floor, wall } = wallById(p, cmd.wallId)
+  const a = cornerOf(floor, wall.from)
+  const b = cornerOf(floor, wall.to)
+  const hit = projectOnSegment(cmd.at, a, b)
+  if (hit.distance > ON_WALL_MM || hit.t <= 0 || hit.t >= 1) {
+    throw new CommandError(`point (${cmd.at.x}, ${cmd.at.y}) is not on wall ${wall.id}`)
+  }
+  const total = wall.length.value
+  const cut = total * hit.t
+  const firstOpenings = []
+  const secondOpenings = []
+  for (const o of wall.openings) {
+    const start = startFromWallStart(wall, o)
+    const end = start + o.width.value
+    if (end <= cut) {
+      firstOpenings.push(o.anchorCorner === wall.from ? o : { ...o, anchorCorner: cmd.newCornerId, offset: derivedDim(o.offset, cut - end) })
+    } else if (start >= cut) {
+      secondOpenings.push(o.anchorCorner === wall.to ? o : { ...o, anchorCorner: cmd.newCornerId, offset: derivedDim(o.offset, start - cut) })
+    } else {
+      throw new CommandError(`cannot split wall ${wall.id} through opening ${o.id}`)
+    }
+  }
+  const halfSource = wall.length.confirmed ? 'sketch' : wall.length.source
+  floor.corners.push({ id: cmd.newCornerId, x: cmd.at.x, y: cmd.at.y, angle: dim(180, halfSource) })
+  const oldTo = wall.to
+  wall.to = cmd.newCornerId
+  wall.length = dim(cut, halfSource)
+  wall.openings = firstOpenings
+  floor.walls.push({
+    id: cmd.newWallId,
+    from: cmd.newCornerId,
+    to: oldTo,
+    length: dim(total - cut, halfSource),
+    thickness: wall.thickness,
+    carriesFurniture: wall.carriesFurniture,
+    openings: secondOpenings,
+  })
+}

@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest'
+import { applyCommand, type Command } from './index'
+import { door, rectangle } from '../test-fixtures/build'
+import type { Project } from '../model/schema'
+import { validateProject } from '../model/validate'
+
+function ok(project: Project, cmd: Command): Project {
+  const r = applyCommand(project, cmd)
+  if (!r.ok) throw new Error(`expected ok, got: ${r.error}`)
+  expect(validateProject(r.project).ok).toBe(true)
+  return r.project
+}
+
+function fails(project: Project, cmd: Command): string {
+  const r = applyCommand(project, cmd)
+  if (r.ok) throw new Error('expected the command to fail')
+  return r.error
+}
+
+function isDeepFrozen(value: unknown): boolean {
+  if (value === null || typeof value !== 'object') return true
+  if (!Object.isFrozen(value)) return false
+  return Object.values(value).every(isDeepFrozen)
+}
+
+const floor = (p: Project) => p.floors[0]!
+const wall = (p: Project, id: string) => floor(p).walls.find((w) => w.id === id)!
+const corner = (p: Project, id: string) => floor(p).corners.find((c) => c.id === id)!
+
+describe('applyCommand basics', () => {
+  it('never changes the input and returns a deep-frozen project', () => {
+    const before = rectangle(4000, 3000)
+    const snapshot = structuredClone(before)
+    const after = ok(before, { type: 'moveCorner', cornerId: 'c3', x: 4500, y: 3000 })
+    expect(before).toEqual(snapshot)
+    expect(isDeepFrozen(after)).toBe(true)
+  })
+
+  it('a frozen result cannot be mutated', () => {
+    const after = ok(rectangle(4000, 3000), { type: 'renameProject', name: 'Flat 2' })
+    expect(() => {
+      ;(after as { name: string }).name = 'hacked'
+    }).toThrow()
+  })
+
+  it('rejects a command that would make the model invalid', () => {
+    expect(fails(rectangle(4000, 3000), { type: 'addWall', floorId: 'f1', wall: { id: 'w9', from: 'c1', to: 'c2' } })).toMatch(/wall-duplicate/)
+  })
+
+  it('rejects an unknown id with a clear message', () => {
+    expect(fails(rectangle(4000, 3000), { type: 'deleteWall', wallId: 'nope' })).toMatch(/wall "nope" not found/)
+  })
+})
+
+describe('corners and walls', () => {
+  it('addCorner then addWall draws a new wall with a sketch length from geometry', () => {
+    let p = ok(rectangle(4000, 3000), { type: 'addCorner', floorId: 'f1', corner: { id: 'c9', x: 4000, y: 6000 } })
+    p = ok(p, { type: 'addWall', floorId: 'f1', wall: { id: 'w9', from: 'c3', to: 'c9' } })
+    expect(wall(p, 'w9').length).toMatchObject({ value: 3000, source: 'sketch', confirmed: false })
+    expect(wall(p, 'w9').thickness.value).toBe(100)
+  })
+
+  it('moveCorner updates unconfirmed lengths of its walls and keeps confirmed ones', () => {
+    let p = ok(rectangle(4000, 3000), { type: 'setLength', wallId: 'w1', value: 4000, source: 'typed' })
+    p = ok(p, { type: 'moveCorner', cornerId: 'c3', x: 4000, y: 3500 })
+    expect(wall(p, 'w2').length.value).toBe(3500)
+    expect(wall(p, 'w1').length).toMatchObject({ value: 4000, confirmed: true })
+    expect(corner(p, 'c3')).toMatchObject({ x: 4000, y: 3500 })
+  })
+
+  it('deleteCorner removes the walls attached to it', () => {
+    const p = ok(rectangle(4000, 3000), { type: 'deleteCorner', cornerId: 'c1' })
+    expect(floor(p).corners.map((c) => c.id)).toEqual(['c2', 'c3', 'c4'])
+    expect(floor(p).walls.map((w) => w.id)).toEqual(['w2', 'w3'])
+  })
+
+  it('deleteWall keeps corners', () => {
+    const p = ok(rectangle(4000, 3000), { type: 'deleteWall', wallId: 'w1' })
+    expect(floor(p).walls).toHaveLength(3)
+    expect(floor(p).corners).toHaveLength(4)
+  })
+
+  it('splitWall keeps the original id on the first half and moves openings to the half they sit in', () => {
+    let p = ok(rectangle(4000, 3000), { type: 'addOpening', wallId: 'w1', opening: door('o1', 'c1', 500) })
+    p = ok(p, { type: 'addOpening', wallId: 'w1', opening: door('o2', 'c1', 3000, 700) })
+    p = ok(p, { type: 'splitWall', wallId: 'w1', newCornerId: 'c9', newWallId: 'w9', at: { x: 2000, y: 0 } })
+    expect(wall(p, 'w1')).toMatchObject({ from: 'c1', to: 'c9' })
+    expect(wall(p, 'w9')).toMatchObject({ from: 'c9', to: 'c2' })
+    expect(wall(p, 'w1').openings.map((o) => o.id)).toEqual(['o1'])
+    const moved = wall(p, 'w9').openings[0]!
+    expect(moved.id).toBe('o2')
+    expect(moved.anchorCorner).toBe('c9')
+    expect(moved.offset.value).toBe(1000)
+  })
+
+  it('splitWall rejects a point that is not on the wall', () => {
+    expect(fails(rectangle(4000, 3000), { type: 'splitWall', wallId: 'w1', newCornerId: 'c9', newWallId: 'w9', at: { x: 2000, y: 500 } })).toMatch(/not on wall w1/)
+  })
+
+  it('splitWall rejects a split through an opening', () => {
+    const p = ok(rectangle(4000, 3000), { type: 'addOpening', wallId: 'w1', opening: door('o1', 'c1', 1800) })
+    expect(fails(p, { type: 'splitWall', wallId: 'w1', newCornerId: 'c9', newWallId: 'w9', at: { x: 2000, y: 0 } })).toMatch(/opening o1/)
+  })
+})
+
+describe('dimensions and flags', () => {
+  it('setLength stores a confirmed typed dim', () => {
+    const p = ok(rectangle(4000, 3000), { type: 'setLength', wallId: 'w2', value: 3120, source: 'typed' })
+    expect(wall(p, 'w2').length).toEqual({ value: 3120, source: 'typed', confidence: 1, toleranceMm: 5, confirmed: true })
+  })
+
+  it('setThickness and setCarriesFurniture', () => {
+    let p = ok(rectangle(4000, 3000), { type: 'setThickness', wallId: 'w2', value: 250, source: 'typed' })
+    p = ok(p, { type: 'setCarriesFurniture', wallId: 'w2', value: true })
+    expect(wall(p, 'w2').thickness.value).toBe(250)
+    expect(wall(p, 'w2').carriesFurniture).toBe(true)
+  })
+})
+
+describe('openings', () => {
+  it('add, update and delete an opening', () => {
+    let p = ok(rectangle(4000, 3000), { type: 'addOpening', wallId: 'w1', opening: door('o1', 'c1', 500) })
+    p = ok(p, { type: 'updateOpening', openingId: 'o1', patch: { kind: 'window', sill: 900, head: 2100 } })
+    expect(wall(p, 'w1').openings[0]).toMatchObject({ kind: 'window', sill: 900 })
+    p = ok(p, { type: 'setOpeningOffset', openingId: 'o1', value: 1200, source: 'typed' })
+    expect(wall(p, 'w1').openings[0]!.offset).toMatchObject({ value: 1200, confirmed: true })
+    p = ok(p, { type: 'deleteOpening', openingId: 'o1' })
+    expect(wall(p, 'w1').openings).toHaveLength(0)
+  })
+
+  it('rejects an opening that does not fit', () => {
+    expect(fails(rectangle(4000, 3000), { type: 'addOpening', wallId: 'w1', opening: door('o1', 'c1', 3800) })).toMatch(/opening-fits/)
+  })
+})
+
+describe('batch', () => {
+  it('applies all commands or none', () => {
+    const base = rectangle(4000, 3000)
+    const good = ok(base, {
+      type: 'batch',
+      label: 'draw wall',
+      commands: [
+        { type: 'addCorner', floorId: 'f1', corner: { id: 'c9', x: 4000, y: 6000 } },
+        { type: 'addWall', floorId: 'f1', wall: { id: 'w9', from: 'c3', to: 'c9' } },
+      ],
+    })
+    expect(floor(good).walls).toHaveLength(5)
+    expect(fails(base, {
+      type: 'batch',
+      label: 'bad',
+      commands: [
+        { type: 'addCorner', floorId: 'f1', corner: { id: 'c9', x: 4000, y: 6000 } },
+        { type: 'deleteWall', wallId: 'nope' },
+      ],
+    })).toMatch(/nope/)
+  })
+})
+
+describe('floors and heights', () => {
+  it('addFloor, setWallHeight, setRoomHeight', () => {
+    let p = ok(rectangle(4000, 3000), { type: 'addFloor', floor: { id: 'f2', name: 'First floor', elevation: 2900 } })
+    expect(p.floors[1]).toMatchObject({ id: 'f2', wallHeight: 2700, corners: [], walls: [] })
+    p = ok(p, { type: 'setWallHeight', floorId: 'f2', value: 2600 })
+    p = ok(p, { type: 'setRoomHeight', floorId: 'f1', roomId: 'r-abc', value: 3000 })
+    expect(p.floors[1]!.wallHeight).toBe(2600)
+    expect(p.floors[0]!.roomHeights).toEqual({ 'r-abc': 3000 })
+    p = ok(p, { type: 'setRoomHeight', floorId: 'f1', roomId: 'r-abc', value: null })
+    expect(p.floors[0]!.roomHeights).toEqual({})
+  })
+})

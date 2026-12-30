@@ -1,0 +1,54 @@
+// Every change to the model is one of these named, JSON-serialisable commands.
+// The UI, undo/redo, and later an AI agent or MCP server all speak this language.
+import type { Opening, Source } from '../model/schema'
+
+type Measured = 'typed' | 'laser'
+
+export type Command =
+  | { type: 'renameProject'; name: string }
+  | { type: 'addFloor'; floor: { id: string; name: string; elevation: number; wallHeight?: number; slabThickness?: number } }
+  | { type: 'setWallHeight'; floorId: string; value: number }
+  | { type: 'setRoomHeight'; floorId: string; roomId: string; value: number | null }
+  | { type: 'addCorner'; floorId: string; corner: { id: string; x: number; y: number }; source?: Source }
+  | { type: 'moveCorner'; cornerId: string; x: number; y: number }
+  | { type: 'deleteCorner'; cornerId: string }
+  | { type: 'addWall'; floorId: string; wall: { id: string; from: string; to: string; thickness?: number }; source?: Source }
+  | { type: 'deleteWall'; wallId: string }
+  | { type: 'splitWall'; wallId: string; newCornerId: string; newWallId: string; at: { x: number; y: number } }
+  | { type: 'setLength'; wallId: string; value: number; source: Measured }
+  | { type: 'setThickness'; wallId: string; value: number; source: Measured }
+  | { type: 'setCarriesFurniture'; wallId: string; value: boolean }
+  | { type: 'addOpening'; wallId: string; opening: Opening }
+  | { type: 'updateOpening'; openingId: string; patch: Partial<Pick<Opening, 'kind' | 'sill' | 'head'>> }
+  | { type: 'setOpeningOffset'; openingId: string; value: number; source: Measured; anchorCorner?: string }
+  | { type: 'setOpeningWidth'; openingId: string; value: number; source: Measured }
+  | { type: 'deleteOpening'; openingId: string }
+  | { type: 'batch'; label: string; commands: readonly Command[] }
+
+export type CommandType = Command['type']
+
+const LABELS: Readonly<Record<CommandType, string>> = {
+  renameProject: 'Rename project',
+  addFloor: 'Add floor',
+  setWallHeight: 'Set wall height',
+  setRoomHeight: 'Set room height',
+  addCorner: 'Add corner',
+  moveCorner: 'Move corner',
+  deleteCorner: 'Delete corner',
+  addWall: 'Add wall',
+  deleteWall: 'Delete wall',
+  splitWall: 'Split wall',
+  setLength: 'Set length',
+  setThickness: 'Set thickness',
+  setCarriesFurniture: 'Mark furniture wall',
+  addOpening: 'Add opening',
+  updateOpening: 'Edit opening',
+  setOpeningOffset: 'Set opening position',
+  setOpeningWidth: 'Set opening width',
+  deleteOpening: 'Delete opening',
+  batch: 'Edit',
+}
+
+export function labelOf(cmd: Command): string {
+  return cmd.type === 'batch' ? cmd.label : LABELS[cmd.type]
+}

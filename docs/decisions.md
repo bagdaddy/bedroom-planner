@@ -30,3 +30,13 @@ Decisions made while building, beyond those in section 11 of the brief. One line
   Why: the brief defines confirmed as "typed or laser-measured"; a LiDAR wall is confirmed by measuring it.
 - **Opening head is checked against the tallest height on its floor** (default or any room override).
   Why: which room an opening faces is derived, and a room override may raise the wall.
+- **Commands are plain JSON objects** (a discriminated union on `type`), applied by one pure `applyCommand`, with `batch` for multi-step edits that undo as one.
+  Why: an AI agent or MCP server can send the same objects, and they can be logged and replayed.
+- **Undo stores the project before each step**, not inverse commands. Immer shares structure, and results are deep-frozen.
+  Why: exact undo for every command with no per-command inverse to get wrong; freezing makes a mutation outside a command throw.
+- **Every command result is validated**; a command that would make the model invalid is rejected and history is unchanged.
+  Why: the model can never hold an invalid state, whoever sends the command.
+- **IDs are supplied by the caller**, never generated inside `shared/`.
+  Why: commands stay deterministic and replayable, and `shared/` needs no random or crypto API.
+- **Splitting a wall keeps the original id on the first half.** A measured length becomes sketch on both halves, and openings move to the half they sit in.
+  Why: stable wall ids. The halves' lengths are not individually measured.
