@@ -108,6 +108,47 @@ describe('solving again changes nothing', () => {
   })
 })
 
+describe('junction corners (second review)', () => {
+  /** Two 3000 mm rooms side by side, corners jittered: p{col}_{row}, the middle wall makes T-junctions. */
+  function twoRooms(): Floor {
+    const jitter = (i: number) => 40 * Math.sin(i * 2.7)
+    const corners = [0, 1, 2].flatMap((col) => [0, 1].map((row) => ({ id: `p${col}_${row}`, x: col * 3000 + jitter(col * 2 + row), y: row * 3000 + jitter(col * 2 + row + 7), angle: dim(90, 'sketch') })))
+    const w = (id: string, from: string, to: string) => ({ id, from, to, length: dim(3000, 'sketch'), thickness: dim(100, 'sketch'), carriesFurniture: false, openings: [] })
+    const walls = [w('t1', 'p0_0', 'p1_0'), w('t2', 'p1_0', 'p2_0'), w('b1', 'p0_1', 'p1_1'), w('b2', 'p1_1', 'p2_1'), w('v0', 'p0_0', 'p0_1'), w('v1', 'p1_0', 'p1_1'), w('v2', 'p2_0', 'p2_1')]
+    return { ...polygonFloor(RECT), corners, walls }
+  }
+
+  function expectStable(f0: Floor, solves = 5) {
+    let f = f0
+    for (let i = 0; i < solves; i++) f = solved(f)
+    for (const c of f0.corners) expect(Math.hypot(corner(f, c.id).x - c.x, corner(f, c.id).y - c.y)).toBeLessThan(0.01)
+  }
+
+  it('an unsnapped T-junction does not drift over repeated solves', () => {
+    const once = solved(twoRooms())
+    const off = solved(apply(once, [{ type: 'snapOff', cornerId: 'p1_1' }, { type: 'snapOff', cornerId: 'p2_1' }]))
+    expectStable(off)
+  })
+
+  it('a stub wall at a corner does not make the plan creep, and the room corner stays square', () => {
+    const wobbly: Pt[] = [[0, 0], [4060, 35], [4010, 2960], [-30, 3040]]
+    let f = solved(apply(polygonFloor(wobbly), [typed('w3', 4100)]))
+    f = solved(apply(f, [{ type: 'snapOff', cornerId: 'c4' }]))
+    f = solved(apply(f, [
+      { type: 'addCorner', floorId: f.id, corner: { id: 'x', x: 600, y: 450 } },
+      { type: 'addWall', floorId: f.id, wall: { id: 's1', from: 'c1', to: 'x' } },
+    ]))
+    expectStable(f)
+    // w1 and w4 still meet at 90° at c1, though a stub now sits between them
+    const c1 = corner(f, 'c1')
+    const c2 = corner(f, 'c2')
+    const c4 = corner(f, 'c4')
+    const dot = (c2.x - c1.x) * (c4.x - c1.x) + (c2.y - c1.y) * (c4.y - c1.y)
+    const cos = dot / (Math.hypot(c2.x - c1.x, c2.y - c1.y) * Math.hypot(c4.x - c1.x, c4.y - c1.y))
+    expect(Math.abs((Math.acos(cos) * 180) / Math.PI - 90)).toBeLessThan(0.05)
+  })
+})
+
 describe('edits after a solve', () => {
   it('splitting a wall after a solve leaves the floor solvable, whatever the new wall id', () => {
     const wobbly: Pt[] = [[0, 0], [4060, 35], [4010, 2960], [-30, 3040]]

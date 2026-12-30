@@ -32,10 +32,10 @@ export const CornerSchema = z.object({
   /** The user kept the drawn angle: never snap this corner. */
   snapOff: z.literal(true).optional(),
   /**
-   * Two-wall corners: the angle as first drawn, CCW from wall `from` to the other wall, set by the
-   * solver once. The solver aims soft angles and snap checks at it, so repeated solves never drift.
+   * Angles as first drawn between pairs of walls here (CCW from wall a to wall b), set by the
+   * solver once per pair. Soft angles and snap checks aim at them, so repeated solves never drift.
    */
-  drawn: z.object({ from: id, deg: finite }).optional(),
+  drawn: z.array(z.object({ a: id, b: id, deg: finite })).optional(),
 })
 export type Corner = z.infer<typeof CornerSchema>
 

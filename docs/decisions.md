@@ -67,3 +67,6 @@ Decisions made while building, beyond those in section 11 of the brief. One line
 - **The measurement loop watches room diagonals as well as walls, all at ±30 mm**, and asks a diagonal only when walls can't settle the room. A skip lasts for the session and is not stored in the model.
 - **The solver contract's revision 4 supersedes the two-stage fit:** one solve, values as first drawn, snapped angles near-exact. See `docs/solver-contract.md`.
   - Why: the code review showed the room stretching by metres when typed walls disagreed by millimetres, and repeated solves drifting.
+- **The cause search is capped by strain:** the top 4 typed values and top 5 snapped corners, at most 16 re-solves.
+  - Why: the brief needs solves to fit in the UI, and every candidate costs a full re-solve.
+  - Open: a 60-wall, partly typed floor still takes about 125 ms on a desktop. If real plans get that big, run the cause search after the first answer is shown, or in a worker.

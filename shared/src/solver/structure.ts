@@ -12,11 +12,11 @@ export type AnglePair = {
   b: string
   /** Angle as currently drawn, degrees in (0, 360). */
   current: number
-  /** What the soft term aims at: the stored drawn angle at a two-wall corner, else the current angle. */
+  /** What the soft term aims at: the stored drawn angle for this pair, else the current angle. */
   drawn: number
   /** Snapped target, when the pair snaps. */
   snapTo?: number
-  /** Exactly two walls meet here (drawn and snap are stored only for these). */
+  /** Exactly two walls meet here (a typed angle and the shown snap apply only to these). */
   twoWall: boolean
 }
 
@@ -45,8 +45,12 @@ export function wallsAt(floor: Floor): Map<string, Wall[]> {
 }
 
 /**
- * Pairs of angularly adjacent walls at each corner. A two-wall corner gives one pair; a corner
- * with k > 2 walls gives k - 1 pairs (the widest gap is left out, as the pairs would sum to 360).
+ * The wall pairs whose angle the solver holds, at each corner. Every pair is ordered by wall id
+ * (angle CCW from the lower id to the higher), so its stored drawn angle keeps its meaning.
+ * - Two walls: their one pair.
+ * - k > 2 walls: the k - 1 angularly adjacent pairs (the widest gap is left out, as they would
+ *   sum to 360), plus any other pair whose drawn angle snaps, so a stub wall cannot silently
+ *   undo a room's right angle.
  */
 export function anglePairs(floor: Floor): AnglePair[] {
   const pos = new Map(floor.corners.map((c) => [c.id, c]))
@@ -54,29 +58,45 @@ export function anglePairs(floor: Floor): AnglePair[] {
   const pairs: AnglePair[] = []
   for (const c of floor.corners) {
     const walls = (at.get(c.id) ?? [])
-      .map((w) => ({ w, h: heading(c, pos.get(otherEnd(w, c.id))!) }))
+      .map((w) => ({ id: w.id, h: heading(c, pos.get(otherEnd(w, c.id))!) }))
       .sort((x, y) => x.h - y.h)
     if (walls.length < 2) continue
-    if (walls.length === 2) {
-      // Order by id so the stored drawn angle keeps its meaning however the walls turn.
-      const [x, y] = [...walls].sort((p, q) => (p.w.id < q.w.id ? -1 : 1)) as [typeof walls[number], typeof walls[number]]
-      const current = ccw(x.h, y.h)
-      // the stored angle counts only while the wall it was measured from is still at this corner
-      const drawn = c.drawn?.from === x.w.id ? c.drawn.deg : c.drawn?.from === y.w.id ? 360 - c.drawn.deg : current
+    const make = (p: string, q: string): AnglePair => {
+      const [a, b] = p < q ? [p, q] : [q, p]
+      const current = ccw(walls.find((w) => w.id === a)!.h, walls.find((w) => w.id === b)!.h)
+      const drawn = drawnOf(c, a, b) ?? current
       const snapTo = c.snapOff ? undefined : snapTarget(drawn)
-      pairs.push({ corner: c.id, a: x.w.id, b: y.w.id, current, drawn, twoWall: true, ...(snapTo !== undefined ? { snapTo } : {}) })
+      return { corner: c.id, a, b, current, drawn, twoWall: walls.length === 2, ...(snapTo !== undefined ? { snapTo } : {}) }
+    }
+    if (walls.length === 2) {
+      pairs.push(make(walls[0]!.id, walls[1]!.id))
       continue
     }
-    const gaps = walls.map((x, i) => {
+    const adjacent = dropWidest(walls.map((x, i) => {
       const next = walls[(i + 1) % walls.length]!
-      return { a: x.w.id, b: next.w.id, deg: ccw(x.h, next.h) }
-    })
-    for (const g of dropWidest(gaps)) {
-      const snapTo = c.snapOff ? undefined : snapTarget(g.deg)
-      pairs.push({ corner: c.id, a: g.a, b: g.b, current: g.deg, drawn: g.deg, twoWall: false, ...(snapTo !== undefined ? { snapTo } : {}) })
+      return { a: x.id, b: next.id, deg: ccw(x.h, next.h) }
+    })).map((g) => make(g.a, g.b))
+    const key = (p: AnglePair) => `${p.a}|${p.b}`
+    const held = new Set(adjacent.map(key))
+    const others: AnglePair[] = []
+    for (let i = 0; i < walls.length; i++) {
+      for (let j = i + 1; j < walls.length; j++) {
+        const p = make(walls[i]!.id, walls[j]!.id)
+        if (!held.has(key(p)) && p.snapTo !== undefined) others.push(p)
+      }
     }
+    pairs.push(...adjacent, ...others)
   }
   return pairs
+}
+
+/** The stored drawn angle CCW from wall a to wall b, if this corner still has one for that pair. */
+function drawnOf(c: Corner, a: string, b: string): number | undefined {
+  for (const d of c.drawn ?? []) {
+    if (d.a === a && d.b === b) return d.deg
+    if (d.a === b && d.b === a) return 360 - d.deg
+  }
+  return undefined
 }
 
 function dropWidest<T extends { deg: number }>(gaps: T[]): T[] {

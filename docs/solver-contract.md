@@ -154,3 +154,12 @@ What changed, and why:
    - `distanceSigma` and `covarianceAfter` cover any corner pair.
    - `needsConfirmation` (the LiDAR 50 mm rule) lives in `shared/src/measure/loop.ts`.
    - The answer preview is `web/src/measure/answer.ts`. It runs the raw command and then `solveFloor`.
+
+## Revision 5 (second review of the fixes)
+
+1. **Drawn angles are stored per wall pair, at every corner:** `Corner.drawn = [{ a, b, deg }]`, measured CCW from a to b.
+   - Before, corners where three or more walls meet still aimed at their current angle, so the plan crept after `snapOff` or next to a stub wall.
+2. **At a junction, any non-neighbouring pair whose drawn angle snaps is held too.** A stub wall added at a room corner no longer silently drops the room's right angle.
+3. **The cause search tries only the most strained candidates:** the 4 confirmed values and 5 snapped corners with the largest |residual / σ| in the failed fit, and at most 16 re-solves.
+   - On a 40-wall floor a contradiction takes about 30–65 ms (budget: 100 ms, now a test).
+   - A 60-wall floor that is only partly typed takes about 125 ms. This is open, as noted in `decisions.md`.

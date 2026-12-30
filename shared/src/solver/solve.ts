@@ -25,8 +25,11 @@ const MIN_WALL_MM = 1
 const PLAUSIBLE_COST_FACTOR = 3
 /** Absolute slack (in χ², i.e. squared σ) so near-zero costs still compare sensibly. */
 const PLAUSIBLE_COST_SLACK = 0.1
+/** The cause search tries only the most strained values and corners, to stay within the UI budget. */
+const MAX_TYPO_CANDIDATES = 4
+const MAX_CORNER_CANDIDATES = 5
 /** Cause search gives up after this many re-solves. */
-const MAX_CAUSE_SOLVES = 40
+const MAX_CAUSE_SOLVES = 16
 
 type Fit = { problem: Problem; x: Float64Array; converged: boolean; iterations: number; involved: Involved[]; cost: number }
 
@@ -107,6 +110,8 @@ function applyFit(floor: Floor, f: Fit): Floor {
   const draft: Floor = { ...floor, corners, walls }
   const interior = interiorAngles(draft)
   const pairByCorner = new Map(f.problem.pairs.filter((p) => p.twoWall).map((p) => [p.corner, p]))
+  const drawnByCorner = new Map<string, { a: string; b: string; deg: number }[]>()
+  for (const p of f.problem.pairs) drawnByCorner.set(p.corner, [...(drawnByCorner.get(p.corner) ?? []), { a: p.a, b: p.b, deg: p.drawn }])
   return {
     ...draft,
     anchorCornerIds: anchorsToKeep(floor),
@@ -114,9 +119,16 @@ function applyFit(floor: Floor, f: Fit): Floor {
       const pair = pairByCorner.get(c.id)
       const value = interior.get(c.id) ?? (pair ? pair.current : c.angle.value)
       const angle = c.angle.confirmed ? c.angle : { ...c.angle, value }
-      if (!pair) return { ...c, angle }
+      // keep stored pairs that are not held now (e.g. a stub was added) so they are not re-drawn later
+      const held = drawnByCorner.get(c.id) ?? []
+      const here = new Set(floor.walls.filter((w) => w.from === c.id || w.to === c.id).map((w) => w.id))
+      const kept = (c.drawn ?? []).filter((d) => here.has(d.a) && here.has(d.b) && !held.some((h) => (h.a === d.a && h.b === d.b) || (h.a === d.b && h.b === d.a)))
+      const drawn = [...held, ...kept]
+      if (!pair) {
+        const { snap: _old, ...rest } = c
+        return drawn.length > 0 ? { ...rest, angle, drawn } : { ...rest, angle }
+      }
       const { snap: _old, ...rest } = c
-      const drawn = { from: pair.a, deg: pair.drawn }
       return pair.snapTo !== undefined && !c.snapOff
         ? { ...rest, angle, drawn, snap: { to: fold(pair.snapTo), drawn: Math.round(fold(pair.drawn) * 10) / 10 } }
         : { ...rest, angle, drawn }
@@ -242,10 +254,21 @@ function touchedComponents(floor: Floor, f: Fit): string[][] {
 /** Confirmed wall lengths and measurements in the touched components. */
 function confirmedValuesNear(floor: Floor, f: Fit): { kind: 'length' | 'measurement'; id: string; value: number }[] {
   const inComp = new Set(touchedComponents(floor, f).flat())
-  return [
-    ...floor.walls.filter((w) => w.length.confirmed && inComp.has(w.from)).map((w) => ({ kind: 'length' as const, id: w.id, value: w.length.value })),
-    ...floor.measurements.filter((m) => m.value.confirmed && inComp.has(m.a)).map((m) => ({ kind: 'measurement' as const, id: m.id, value: m.value.value })),
+  const all = [
+    ...floor.walls.filter((w) => w.length.confirmed && inComp.has(w.from)).map((w) => ({ kind: 'length' as const, id: w.id, value: w.length.value, term: `len:${w.id}` })),
+    ...floor.measurements.filter((m) => m.value.confirmed && inComp.has(m.a)).map((m) => ({ kind: 'measurement' as const, id: m.id, value: m.value.value, term: `meas:${m.id}` })),
   ]
+  // the values the failed fit strains most are the likely typos; try only those
+  const strain = standardizedResiduals(f)
+  return all
+    .sort((a, b) => (strain.get(b.term) ?? 0) - (strain.get(a.term) ?? 0))
+    .slice(0, MAX_TYPO_CANDIDATES)
+    .map(({ term: _t, ...rest }) => rest)
+}
+
+/** |residual / σ| of every term at the failed fit. */
+function standardizedResiduals(f: Fit): Map<string, number> {
+  return new Map(f.problem.terms.map((t) => [t.id, Math.abs(t.residual(f.x) / t.sigma)]))
 }
 
 /** Snapped corners in the component(s) that hold the involved terms. */
@@ -254,8 +277,12 @@ function snappedCornersNear(floor: Floor, f: Fit): string[] {
   const inComp = new Set(comps.flat())
   const anchors = new Set(comps.map((c) => anchorOf(floor, c)))
   const snapped = new Set(f.problem.pairs.filter((p) => p.snapTo !== undefined && inComp.has(p.corner)).map((p) => p.corner))
-  // The anchor's own angle is still free to change; keep it but try it last.
-  return [...snapped].sort((a, b) => Number(anchors.has(a)) - Number(anchors.has(b)))
+  // rank by how hard the failed fit strains the corner's held angles; the anchor goes last on ties
+  const strain = standardizedResiduals(f)
+  const cornerStrain = (c: string) => Math.max(0, ...f.problem.terms.filter((t) => t.kind === 'angle' && t.ref === c).map((t) => strain.get(t.id) ?? 0))
+  return [...snapped]
+    .sort((a, b) => cornerStrain(b) - cornerStrain(a) || Number(anchors.has(a)) - Number(anchors.has(b)))
+    .slice(0, MAX_CORNER_CANDIDATES)
 }
 
 /**
