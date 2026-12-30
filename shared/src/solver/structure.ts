@@ -143,7 +143,7 @@ export function anchorOf(floor: Floor, comp: readonly string[]): string {
   if (stored) return stored
   const confirmed = floor.walls.find((w) => w.length.confirmed && inComp.has(w.from))
   if (confirmed) return confirmed.from
-  const ref = floor.referencePoint
+  const ref = floor.referencePoint ?? { x: 0, y: 0 }
   const corners = floor.corners.filter((c) => inComp.has(c.id))
   return corners.reduce((best, c) => (Math.hypot(c.x - ref.x, c.y - ref.y) < Math.hypot(best.x - ref.x, best.y - ref.y) ? c : best)).id
 }

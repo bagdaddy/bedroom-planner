@@ -126,3 +126,63 @@ describe('heights (W2-2)', () => {
     expect(p.floors[0]!.walls.find((w) => w.id === 'w3')!.openings).toHaveLength(1)
   })
 })
+
+describe('room heights across merges and islands (review)', () => {
+  const roomAt = (p: Project, x: number) => deriveRooms(p.floors[0]!).find((r) => r.polygon.some((q) => q.x === x))!
+  const doorOnRight = { id: 'dd2', kind: 'door' as const, anchorCorner: 'c2', offset: { value: 1000, source: 'sketch' as const, confidence: 0.5, toleranceMm: 300, confirmed: false }, width: { value: 800, source: 'sketch' as const, confidence: 0.5, toleranceMm: 300, confirmed: false }, sill: 0, head: 3000 }
+
+  for (const side of ['left', 'right'] as const) {
+    it(`deleting the dividing wall keeps the ${side} room's raised height for the merged room`, () => {
+      const p = twoRooms()
+      const raised = side === 'left' ? roomAt(p, 0) : roomAt(p, 6000)
+      const merged = ok(p, { type: 'setRoomHeight', floorId: 'f1', roomId: raised.id, value: 3200 }, { type: 'deleteWall', wallId: 'wm' })
+      const f = merged.floors[0]!
+      expect(Object.values(f.roomHeights)).toEqual([3200])
+      expect([...wallHeights(f).values()].every((h) => h === 3200)).toBe(true)
+    })
+  }
+
+  it('a door that needs the raised height does not block deleting another wall', () => {
+    const p = twoRooms()
+    const right = roomAt(p, 6000)
+    const withDoor = ok(p, { type: 'setRoomHeight', floorId: 'f1', roomId: right.id, value: 3200 })
+    const wallOnRight = withDoor.floors[0]!.walls.find((w) => right.wallIds.includes(w.id) && w.id !== 'wm')!
+    const q = ok(withDoor, { type: 'addOpening', wallId: wallOnRight.id, opening: { ...doorOnRight, anchorCorner: wallOnRight.from } })
+    expect(applyCommand(q, { type: 'deleteWall', wallId: 'wm' }).ok).toBe(true)
+  })
+
+  it('walls of an island inside a raised room are as tall as that room', () => {
+    const outer = polygonFloor([[0, 0], [6000, 0], [6000, 6000], [0, 6000]])
+    const island = polygonFloor([[2500, 2500], [3500, 2500], [3500, 3500], [2500, 3500]], { prefix: 'i' })
+    const floor = { ...outer, corners: [...outer.corners, ...island.corners], walls: [...outer.walls, ...island.walls] }
+    const p = projectOf(floor)
+    const big = deriveRooms(floor).sort((a, b) => b.area - a.area)[0]!
+    const f = ok(p, { type: 'setRoomHeight', floorId: 'f1', roomId: big.id, value: 3200 }).floors[0]!
+    const h = wallHeights(f)
+    for (const w of island.walls) expect(h.get(w.id)).toBe(3200)
+  })
+})
+
+describe('reference points that were never set (review)', () => {
+  it('a new floor has no reference point until one is chosen', () => {
+    const p = ok(projectOf(polygonFloor([[0, 0], [1000, 0], [1000, 1000]])), { type: 'addFloor', floor: { id: 'f2', name: 'Two', elevation: 2900 } })
+    expect(p.floors[1]!.referencePoint).toBeNull()
+  })
+
+  it('lining up is refused while either floor has no reference point, and names the floor', () => {
+    const p = ok(projectOf({ ...polygonFloor([[0, 0], [1000, 0], [1000, 1000]]), referencePoint: null }), { type: 'addFloor', floor: { id: 'f2', name: 'Two', elevation: 2900 } }, { type: 'setReferencePoint', floorId: 'f2', x: 4500, y: 3300 })
+    expect(fails(p, { type: 'alignFloor', floorId: 'f2', toFloorId: 'f1' })).toMatch(/reference point.*Ground floor/)
+  })
+})
+
+describe('small refusals (review)', () => {
+  it('a height for a room that does not exist is refused; clearing a stale one is allowed', () => {
+    const p = twoRooms()
+    expect(fails(p, { type: 'setRoomHeight', floorId: 'f1', roomId: 'r-nope', value: 3000 })).toMatch(/r-nope/)
+    expect(applyCommand(p, { type: 'setRoomHeight', floorId: 'f1', roomId: 'r-nope', value: null }).ok).toBe(true)
+  })
+
+  it('two floors cannot share an elevation', () => {
+    expect(fails(twoFloors(), { type: 'setFloor', floorId: 'f2', patch: { elevation: 0 } })).toMatch(/elevation/)
+  })
+})

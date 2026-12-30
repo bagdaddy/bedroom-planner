@@ -82,7 +82,8 @@ export const FloorSchema = z.object({
   wallHeight: finite,
   slabThickness: finite.pipe(z.number().min(0)),
   /** Aligns floors: all floors share one origin. */
-  referencePoint: z.object({ x: finite, y: finite }),
+  /** The point (a stairwell corner) floors line up on; null until the user picks one. */
+  referencePoint: z.object({ x: finite, y: finite }).nullable(),
   corners: z.array(CornerSchema),
   walls: z.array(WallSchema),
   /** Optional per-room height override, keyed by derived room id. */

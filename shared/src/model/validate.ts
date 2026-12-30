@@ -5,6 +5,7 @@ import { wallHeights } from '../rooms/heights'
 export type ValidationRule =
   | 'shape'
   | 'floor-name'
+  | 'floor-elevation-unique'
   | 'unique-id'
   | 'wall-corner-exists'
   | 'wall-distinct-corners'
@@ -53,7 +54,7 @@ export function validateProject(input: unknown): ValidationResult {
       issues: parsed.error.issues.map((i) => ({ rule: 'shape', path: i.path.join('.'), message: i.message })),
     }
   }
-  const issues = [...checkIds(parsed.data), ...parsed.data.floors.flatMap((f, i) => checkFloor(f, `floors.${i}`))]
+  const issues = [...checkIds(parsed.data), ...checkElevations(parsed.data), ...parsed.data.floors.flatMap((f, i) => checkFloor(f, `floors.${i}`))]
   return issues.length === 0 ? { ok: true, project: parsed.data } : { ok: false, issues }
 }
 
@@ -85,6 +86,16 @@ function checkIds(project: Project): ValidationIssue[] {
     })
   })
   return issues
+}
+
+/** Floors stack: no two at the same elevation, or "the floor below" is ambiguous. */
+function checkElevations(project: Project): ValidationIssue[] {
+  const seen = new Map<number, string>()
+  return project.floors.flatMap((f, i) => {
+    const other = seen.get(f.elevation)
+    seen.set(f.elevation, f.name)
+    return other === undefined ? [] : [{ rule: 'floor-elevation-unique' as const, path: `floors.${i}.elevation`, message: `${f.name} and ${other} are both at elevation ${f.elevation}` }]
+  })
 }
 
 function checkFloor(floor: Floor, path: string): ValidationIssue[] {

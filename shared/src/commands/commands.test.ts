@@ -3,6 +3,7 @@ import { applyCommand, type Command } from './index'
 import { door, rectangle } from '../test-fixtures/build'
 import type { Project } from '../model/schema'
 import { validateProject } from '../model/validate'
+import { deriveRooms } from '../rooms/rooms'
 
 function ok(project: Project, cmd: Command): Project {
   const r = applyCommand(project, cmd)
@@ -161,10 +162,11 @@ describe('floors and heights', () => {
     let p = ok(rectangle(4000, 3000), { type: 'addFloor', floor: { id: 'f2', name: 'First floor', elevation: 2900 } })
     expect(p.floors[1]).toMatchObject({ id: 'f2', wallHeight: 2700, corners: [], walls: [] })
     p = ok(p, { type: 'setWallHeight', floorId: 'f2', value: 2600 })
-    p = ok(p, { type: 'setRoomHeight', floorId: 'f1', roomId: 'r-abc', value: 3000 })
+    const roomId = deriveRooms(p.floors[0]!)[0]!.id
+    p = ok(p, { type: 'setRoomHeight', floorId: 'f1', roomId, value: 3000 })
     expect(p.floors[1]!.wallHeight).toBe(2600)
-    expect(p.floors[0]!.roomHeights).toEqual({ 'r-abc': 3000 })
-    p = ok(p, { type: 'setRoomHeight', floorId: 'f1', roomId: 'r-abc', value: null })
+    expect(p.floors[0]!.roomHeights).toEqual({ [roomId]: 3000 })
+    p = ok(p, { type: 'setRoomHeight', floorId: 'f1', roomId, value: null })
     expect(p.floors[0]!.roomHeights).toEqual({})
   })
 })
@@ -322,5 +324,15 @@ describe('W1-5: openings stay attached when their wall moves or changes length',
     p = ok(p, { type: 'batch', label: 'Move wall', commands: [{ type: 'moveCorner', cornerId: 'c1', x: 0, y: -500 }, { type: 'moveCorner', cornerId: 'c2', x: 4000, y: -500 }] })
     expect(op(p, 'd1').offset.value).toBeCloseTo(1000, 6)
     expect(op(p, 'win').offset.value).toBe(300)
+  })
+})
+
+describe('overlapping openings (review)', () => {
+  it('an opening that overlaps another on the same wall is refused; touching is fine', () => {
+    const p = ok(rectangle(4000, 3000), { type: 'addOpening', wallId: 'w1', opening: door('d1', 'c1', 500) })
+    expect(applyCommand(p, { type: 'addOpening', wallId: 'w1', opening: door('d2', 'c1', 1000) }).ok).toBe(false)
+    expect(applyCommand(p, { type: 'addOpening', wallId: 'w1', opening: door('d3', 'c1', 1300) }).ok).toBe(true)
+    // measured from the other corner: 4000 - 2900 - 800 = 300..1100 overlaps d1 (500..1300)
+    expect(applyCommand(p, { type: 'addOpening', wallId: 'w1', opening: door('d4', 'c2', 2900) }).ok).toBe(false)
   })
 })

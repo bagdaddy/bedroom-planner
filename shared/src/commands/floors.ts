@@ -27,13 +27,18 @@ export function alignFloor(p: Project, floorId: string, toFloorId: string): void
   if (floorId === toFloorId) throw new CommandError('a floor cannot be aligned to itself')
   const floor = floorById(p, floorId)
   const target = floorById(p, toFloorId)
-  const dx = target.referencePoint.x - floor.referencePoint.x
-  const dy = target.referencePoint.y - floor.referencePoint.y
+  for (const f of [floor, target]) {
+    if (!f.referencePoint) throw new CommandError(`set a reference point on ${f.name} first: select the same corner on both floors`)
+  }
+  const to = target.referencePoint!
+  const from = floor.referencePoint!
+  const dx = to.x - from.x
+  const dy = to.y - from.y
   for (const c of floor.corners) {
     c.x += dx
     c.y += dy
   }
-  floor.referencePoint = { ...target.referencePoint }
+  floor.referencePoint = { ...to }
 }
 
 export function deleteFloor(p: Project, floorId: string): void {

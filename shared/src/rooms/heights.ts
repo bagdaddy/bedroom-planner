@@ -9,16 +9,25 @@ export function roomHeight(floor: Floor, roomId: string): number {
   return floor.roomHeights[roomId] ?? floor.wallHeight
 }
 
-/** Height of every wall on the floor, by wall id. */
+/**
+ * Height of every wall on the floor, by wall id: the tallest room beside it. A wall's rooms are
+ * the rooms it bounds, and, when it bounds fewer than two, the smallest room around its middle
+ * (an island's outer side, or a stub wall standing inside a room).
+ */
 export function wallHeights(floor: Floor, rooms: readonly Room[] = deriveRooms(floor)): Map<string, number> {
-  const out = new Map(floor.walls.map((w) => [w.id, floor.wallHeight] as [string, number]))
-  const touched = new Set<string>()
-  for (const room of rooms) {
-    const h = roomHeight(floor, room.id)
-    for (const id of room.wallIds) {
-      out.set(id, touched.has(id) ? Math.max(out.get(id)!, h) : h)
-      touched.add(id)
+  const pos = new Map(floor.corners.map((c) => [c.id, c] as const))
+  const bySize = [...rooms].sort((a, b) => a.area - b.area)
+  const out = new Map<string, number>()
+  for (const w of floor.walls) {
+    const sides = rooms.filter((r) => r.wallIds.includes(w.id))
+    if (sides.length < 2) {
+      const a = pos.get(w.from)
+      const b = pos.get(w.to)
+      const mid = a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null
+      const around = mid ? bySize.find((r) => !sides.includes(r) && pointInPolygon(mid, r.polygon)) : undefined
+      if (around) sides.push(around)
     }
+    out.set(w.id, sides.length === 0 ? floor.wallHeight : Math.max(...sides.map((r) => roomHeight(floor, r.id))))
   }
   return out
 }
@@ -41,8 +50,9 @@ export function interiorPoint(polygon: readonly Vec[]): Vec | null {
 
 /**
  * Room-height overrides after the walls changed. Room ids hash their boundary walls, so splitting
- * or joining rooms changes ids: a new room inherits the override of the smallest old room it lies
- * in. Overrides for rooms that are gone are dropped.
+ * or joining rooms changes ids: a new room takes the tallest override among the old rooms it
+ * overlaps (so a merge keeps the raised height, in whichever order the rooms are found). Overrides
+ * for rooms that are gone are dropped.
  */
 export function carryRoomHeights(before: Floor, after: Floor): Record<string, number> {
   const old = deriveRooms(before).filter((r) => before.roomHeights[r.id] !== undefined)
@@ -53,10 +63,14 @@ export function carryRoomHeights(before: Floor, after: Floor): Record<string, nu
       out[room.id] = kept
       continue
     }
+    // the old overridden rooms this one overlaps: one lies inside the other, either way round
+    // (a split half lies in its old room; a merged room contains both old ones)
     const p = interiorPoint(room.polygon)
-    if (!p) continue
-    const home = old.filter((r) => pointInPolygon(p, r.polygon)).sort((a, b) => a.area - b.area)[0]
-    if (home) out[room.id] = before.roomHeights[home.id]!
+    const overlaps = old.filter((r) => {
+      const q = interiorPoint(r.polygon)
+      return (p !== null && pointInPolygon(p, r.polygon)) || (q !== null && pointInPolygon(q, room.polygon))
+    })
+    if (overlaps.length > 0) out[room.id] = Math.max(...overlaps.map((r) => before.roomHeights[r.id]!))
   }
   return out
 }
