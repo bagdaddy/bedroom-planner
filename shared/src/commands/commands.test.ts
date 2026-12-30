@@ -221,6 +221,20 @@ describe('drawn angles', () => {
   })
 })
 
+describe('clearLength', () => {
+  it('puts a measured wall back to unmeasured, keeping its length and openings', () => {
+    let p = ok(rectangle(4000, 3000), { type: 'addOpening', wallId: 'w1', opening: door('d1', 'c1', 500) })
+    p = ok(p, { type: 'setLength', wallId: 'w1', value: 4100, source: 'typed' })
+    p = ok(p, { type: 'clearLength', wallId: 'w1' })
+    expect(wall(p, 'w1').length).toMatchObject({ value: 4100, source: 'sketch', confirmed: false })
+    expect(wall(p, 'w1').openings).toHaveLength(1)
+  })
+
+  it('refuses an unknown wall', () => {
+    expect(fails(rectangle(4000, 3000), { type: 'clearLength', wallId: 'nope' })).toMatch(/nope/)
+  })
+})
+
 describe('mergeWalls', () => {
   /** A 4000 x 3000 rectangle whose bottom wall is split at x = 1500 by corner c5. */
   function splitRect() {
@@ -255,6 +269,15 @@ describe('mergeWalls', () => {
     p = ok(p, { type: 'setLength', wallId: 'w5', value: 2500, source: 'typed' })
     const both = ok(p, { type: 'mergeWalls', cornerId: 'c5' })
     expect(floor(both).walls.find((w) => w.id === 'w1')!.length).toMatchObject({ value: 4000, confirmed: true })
+  })
+
+  it('a joined length is as uncertain as its two halves together', () => {
+    let p = splitRect()
+    p = ok(p, { type: 'setLength', wallId: 'w1', value: 1500, source: 'typed' })
+    p = ok(p, { type: 'setLength', wallId: 'w5', value: 2500, source: 'typed' })
+    const halves = wall(p, 'w1').length.toleranceMm + wall(p, 'w5').length.toleranceMm
+    const joined = ok(p, { type: 'mergeWalls', cornerId: 'c5' })
+    expect(wall(joined, 'w1').length.toleranceMm).toBeCloseTo(halves, 6)
   })
 
   it('refuses a corner that is not between exactly two walls', () => {

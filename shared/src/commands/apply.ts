@@ -125,6 +125,11 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
       wall.openings = wall.openings.map((o) => followWall(o, old, cmd.value))
       return
     }
+    case 'clearLength': {
+      const { wall } = wallById(p, cmd.wallId)
+      wall.length = dim(wall.length.value, 'sketch')
+      return
+    }
     case 'setThickness':
       wallById(p, cmd.wallId).wall.thickness = dim(cmd.value, cmd.source)
       return

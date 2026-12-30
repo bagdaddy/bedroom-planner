@@ -36,7 +36,9 @@ function straightness(floor: Floor, cornerId: string): [Wall, Wall] | null {
 
 function joinedLength(a: Dim, b: Dim): Dim {
   const source = SOURCE_RANK[a.source] <= SOURCE_RANK[b.source] ? a.source : b.source
-  return dim(a.value + b.value, source)
+  const joined = dim(a.value + b.value, source)
+  // two measured halves add up their tolerances; the source's default would claim more certainty
+  return joined.confirmed ? { ...joined, toleranceMm: a.toleranceMm + b.toleranceMm } : joined
 }
 
 /** Mutates a draft project (called inside applyCommand's produce). */

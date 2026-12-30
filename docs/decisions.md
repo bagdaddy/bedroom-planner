@@ -75,3 +75,9 @@ Decisions made while building, beyond those in section 11 of the brief. One line
   - Why: the brief says to save on the device first, and a blank start must never overwrite a saved plan. Stored data is input, so it is validated like any other input.
 - **Each new blank plan gets a fresh id.**
   - Why: if the last plan can't be read (damaged), it stays stored under its own id and is not overwritten by the new one.
+- **Contradiction fixes never invent a confirmed value.** If the value just typed is the likely typo, the fix asks for it again and suggests the value that would fit. If another value is the likely typo, the new answer is kept and that value goes back to be measured: `clearLength`, or the earlier diagonal is removed. A not-square fix stops snapping those corners and solves, and the plan then picks the next question.
+  - Why: only typed or laser values may be confirmed (decision above). Writing the value the solver implied would mark as verified something nobody measured.
+- **Walls are named by number in drawing order** ("Wall 3"), and the numbers are shown on the plan while measuring. Ids never reach the screen.
+  - Why: ids mean nothing to the person holding the tape.
+- **A joined wall's tolerance is the sum of its two halves' tolerances.**
+  - Why: the sum of two measurements is less certain than one measurement.

@@ -10,7 +10,7 @@ import { anchorOf, components, interiorAngle, otherEnd, wallsAt } from './struct
 
 export type Involved = { kind: 'length' | 'angle' | 'measurement' | 'opening'; id: string; residual: number }
 export type Cause =
-  | { kind: 'typo'; id: string; impliedValue: number }
+  | { kind: 'typo'; target: 'length' | 'measurement'; id: string; impliedValue: number }
   | { kind: 'not-square'; cornerIds: string[]; askDiagonal: { a: string; b: string } }
 export type Contradiction = { message: string; involved: Involved[]; causes: Cause[] }
 
@@ -191,7 +191,7 @@ function explain(floor: Floor, f: Fit): Contradiction {
     const pa = pos.get(a)!
     const pb = pos.get(b)!
     const implied = Math.hypot(pb.x - pa.x, pb.y - pa.y)
-    causes.push({ kind: 'typo', id: cand.id, impliedValue: Math.round(implied) })
+    causes.push({ kind: 'typo', target: cand.kind, id: cand.id, impliedValue: Math.round(implied) })
     typoIds.push({ kind: cand.kind, id: cand.id, residual: cand.value - implied })
   }
 

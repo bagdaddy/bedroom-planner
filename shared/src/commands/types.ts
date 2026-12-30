@@ -16,6 +16,8 @@ export type Command =
   | { type: 'deleteWall'; wallId: string }
   | { type: 'splitWall'; wallId: string; newCornerId: string; newWallId: string; at: { x: number; y: number } }
   | { type: 'setLength'; wallId: string; value: number; source: Measured }
+  /** The wall's length is no longer trusted: keep the value, but ask for it again. */
+  | { type: 'clearLength'; wallId: string }
   | { type: 'setThickness'; wallId: string; value: number; source: Measured }
   | { type: 'setCarriesFurniture'; wallId: string; value: boolean }
   | { type: 'addOpening'; wallId: string; opening: Opening }
@@ -47,6 +49,7 @@ const LABELS: Readonly<Record<CommandType, string>> = {
   deleteWall: 'Delete wall',
   splitWall: 'Split wall',
   setLength: 'Set length',
+  clearLength: 'Measure again',
   setThickness: 'Set thickness',
   setCarriesFurniture: 'Mark furniture wall',
   addOpening: 'Add opening',

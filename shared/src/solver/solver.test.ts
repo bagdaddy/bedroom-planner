@@ -179,6 +179,8 @@ describe('contradictions', () => {
     const typos = Object.fromEntries(c.causes.filter((x) => x.kind === 'typo').map((x) => [x.id, x.kind === 'typo' ? x.impliedValue : 0]))
     expect(typos['w1']).toBeCloseTo(4100, -1)
     expect(typos['w3']).toBeCloseTo(4000, -1)
+    // each typo says whether it is a wall length or a measurement, so callers never guess from the id
+    expect(c.causes.filter((x) => x.kind === 'typo').every((x) => x.kind === 'typo' && x.target === 'length')).toBe(true)
     const ns = c.causes.find((x) => x.kind === 'not-square')
     expect(ns).toBeDefined()
     if (ns?.kind !== 'not-square') return
