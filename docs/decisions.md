@@ -22,3 +22,11 @@ Decisions made while building, beyond those in section 11 of the brief. One line
   Why: each folder needs one run command, and `vercel dev` needs a linked project and login.
 - **W1-8 is device storage only (IndexedDB), with no sync.**
   Why: the handoff lists accounts and sync as out of scope; the older plan doc's sync wording is superseded.
+- **Starting tolerance per source**: laser ±2 mm, typed ±5 mm, file ±10 mm, LiDAR ±30 mm, photo ±100 mm, sketch ±25 % of the value (at least 1 m). Confidence: 1, 1, 0.9, 0.75, 0.5, 0.
+  Why: turns the brief's "final / high / within a few cm / medium / none" table into numbers the measurement loop can compare with its ±10/±30 mm targets.
+- **IDs are unique across the whole project**, not per floor.
+  Why: walls are referenced from outside a floor (furniture, AI commands), so an id alone must find the thing.
+- **Only `typed` or `laser` dims may be `confirmed`.**
+  Why: the brief defines confirmed as "typed or laser-measured"; a LiDAR wall is confirmed by measuring it.
+- **Opening head is checked against the tallest height on its floor** (default or any room override).
+  Why: which room an opening faces is derived, and a room override may raise the wall.
