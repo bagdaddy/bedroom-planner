@@ -92,3 +92,18 @@ Decisions made while building, beyond those in section 11 of the brief. One line
   - Why: export gating runs on every change. On a 40-wall plan it took about 200 ms and now takes about 5 ms; planning takes about 10 ms. Both have timing tests.
 - **Saves run one at a time.** A flush that arrives while a save is running queues a single follow-up.
   - Why: browsers fire `visibilitychange` and `pagehide` back to back. Two saves on the same revision made a single tab report a conflict with itself and stop saving.
+
+## Phase 2
+
+- **The owner deferred the end-of-Phase-1 hand test (2026-12-30) and asked to continue.** It is still owed: a person draws and measures a real room. Phase 1 is not marked as passed by a person.
+  - Why: the owner's call. Person testing is batched for later.
+- **Openings do not count toward "verified" yet.** Only walls, room diagonals and furniture walls do.
+  - Why: the brief's verified rule names walls only. Asked the owner and no answer yet, so the brief stands.
+- **I2-x, W3-1..3 and W4-x are not started.** They wait for real scans, designer DXF files and kadastro bylos (section 10 checkpoints). Phase 2 covers W2-1..W2-6, plus W3-4 and I4-3, which need no samples.
+- **Floors line up on a reference point.** `alignFloor` moves the whole floor so its reference point lands on the other floor's. A new floor starts on top of the highest one, with that floor's reference point, wall height and slab.
+  - Why: the brief's stairwell-corner alignment. Moving corners keeps wall ids, lengths and room ids.
+- **A wall is as tall as the tallest room beside it.** A wall beside no room takes the floor height. Openings are validated against their own wall's height.
+  - Why: a wall between a 2.7 m and a 3.2 m room reaches the higher ceiling.
+- **When walls change, room-height overrides are carried to the new room ids.** A new room inherits from the smallest old room that contains it.
+  - Why: room ids hash their walls, so splitting a room changes its id. Both halves keep the height.
+- **Export needs every floor with walls verified.**

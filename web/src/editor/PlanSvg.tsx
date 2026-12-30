@@ -22,17 +22,20 @@ type Props = {
   /** Show unsure walls dashed (measuring mode). In drawing mode every wall is drawn solid. */
   showConfidence?: boolean
   ghost?: Floor | null
+  /** The floor below, drawn faintly to line this one up with (drawing mode). */
+  below?: Floor | null
 }
 
 function formatArea(mm2: number): string {
   return `${(mm2 / 1_000_000).toFixed(1)} m²`
 }
 
-export const PlanSvg = memo(function PlanSvg({ floor, view, selectedId, askingWallId = null, showConfidence = false, ghost = null }: Props) {
+export const PlanSvg = memo(function PlanSvg({ floor, view, selectedId, askingWallId = null, showConfidence = false, ghost = null, below = null }: Props) {
   const pos = new Map(floor.corners.map((c) => [c.id, toScreen(view, c)]))
   const rooms = deriveRooms(floor)
   return (
     <g>
+      {below && <GhostOutline floor={below} view={view} layer="floor-below" />}
       {ghost && <GhostOutline floor={ghost} view={view} />}
       <g data-layer="rooms">
         {rooms.map((r, i) => {
@@ -40,8 +43,8 @@ export const PlanSvg = memo(function PlanSvg({ floor, view, selectedId, askingWa
           const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length
           const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length
           return (
-            <g key={r.id} data-room-id={r.id}>
-              <polygon points={pts.map((p) => `${p.x},${p.y}`).join(' ')} fill={ROOM_TINTS[i % ROOM_TINTS.length]} />
+            <g key={r.id} data-room-id={r.id} data-selected={r.id === selectedId || undefined}>
+              <polygon points={pts.map((p) => `${p.x},${p.y}`).join(' ')} fill={ROOM_TINTS[i % ROOM_TINTS.length]} stroke={r.id === selectedId ? 'var(--wall-active)' : 'none'} strokeWidth={3} />
               <text x={cx} y={cy} textAnchor="middle" className="mono" fontSize={12} fill="var(--muted)" data-room-area>
                 {formatArea(r.netArea)}
               </text>
@@ -106,6 +109,16 @@ export const PlanSvg = memo(function PlanSvg({ floor, view, selectedId, askingWa
           })}
         </g>
       )}
+      {!showConfidence && (() => {
+        const r = toScreen(view, floor.referencePoint)
+        return (
+          <g data-layer="reference-point" pointerEvents="none" transform={`translate(${r.x} ${r.y})`}>
+            <circle r={9} fill="none" stroke="var(--primary)" strokeWidth={2} />
+            <line x1={-14} x2={14} stroke="var(--primary)" strokeWidth={1.5} />
+            <line y1={-14} y2={14} stroke="var(--primary)" strokeWidth={1.5} />
+          </g>
+        )
+      })()}
       <g data-layer="corners">
         {floor.corners.map((c) => {
           const p = pos.get(c.id)!
@@ -122,10 +135,10 @@ export const PlanSvg = memo(function PlanSvg({ floor, view, selectedId, askingWa
   )
 })
 
-function GhostOutline({ floor, view }: { floor: Floor; view: View }) {
+function GhostOutline({ floor, view, layer = 'ghost' }: { floor: Floor; view: View; layer?: string }) {
   const pos = new Map(floor.corners.map((c) => [c.id, toScreen(view, c)]))
   return (
-    <g data-layer="ghost" opacity={0.35} className="ghost">
+    <g data-layer={layer} opacity={0.35} className="ghost" pointerEvents="none">
       {floor.walls.map((w) => {
         const a = pos.get(w.from)
         const b = pos.get(w.to)

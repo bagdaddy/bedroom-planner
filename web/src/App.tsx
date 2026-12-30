@@ -5,6 +5,7 @@ import { Editor } from './editor/Editor'
 import { Header, type Step } from './ui/Header'
 import { newId } from './editor/ids'
 import { SAVE_LABELS, usePersistence } from './storage/usePersistence'
+import { FloorBar } from './floors/FloorBar'
 
 export function blankProject(id = 'p-local'): Project {
   return {
@@ -33,16 +34,25 @@ export function App() {
   // a fresh id per new plan: a damaged saved plan is never overwritten
   const [store] = useState(() => createProjectStore(blankProject(newId('p'))))
   const saveStatus = usePersistence(store)
-  const [floorId] = useState('f-1')
+  const project = useProject(store, (s) => s.history.present)
+  const dispatch = useProject(store, (s) => s.dispatch)
+  const [chosenFloorId, setFloorId] = useState('f-1')
+  // a loaded plan, an undo or a deleted floor can leave the chosen id behind: fall back to the first
+  const floorId = project.floors.some((f) => f.id === chosenFloorId) ? chosenFloorId : project.floors[0]!.id
   const [step, setStep] = useState<Step>('draw')
-  const floor = useProject(store, (s) => s.history.present.floors.find((f) => f.id === floorId))
-  const verified = useMemo(() => (floor ? isVerified(floor) : false), [floor])
+  // export needs every floor verified
+  const verified = useMemo(() => project.floors.some((f) => f.walls.length > 0) && project.floors.every((f) => f.walls.length === 0 || isVerified(f)), [project.floors])
   return (
     <div className="app">
       <Header store={store} step={step} onStep={setStep} locked={verified ? [] : ['model']} saveStatus={SAVE_LABELS[saveStatus]} />
       {step === 'model' && verified
         ? <ModelPlaceholder />
-        : <Editor store={store} floorId={floorId} mode={step === 'measure' ? 'measure' : 'draw'} onExport={() => setStep('model')} />}
+        : (
+          <>
+            <FloorBar project={project} floorId={floorId} onFloor={setFloorId} dispatch={dispatch} />
+            <Editor key={floorId} store={store} floorId={floorId} mode={step === 'measure' ? 'measure' : 'draw'} onExport={() => setStep('model')} onFloorDeleted={() => setFloorId(project.floors.find((f) => f.id !== floorId)!.id)} />
+          </>
+        )}
     </div>
   )
 }

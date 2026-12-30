@@ -12,7 +12,8 @@ import { planOpeningTap } from './openingTool'
 import { newId } from './ids'
 import { Toolbar, type Tool } from './Toolbar'
 import { SelectionPanel } from './SelectionPanel'
-import { hitTest } from './hit'
+import { hitTest, roomAt } from './hit'
+import { floorBelow } from '../floors/floorOrder'
 import { deleteCommandFor } from './selection'
 import { useMeasureSession } from '../measure/useMeasureSession'
 import { MeasurePanel } from '../measure/MeasurePanel'
@@ -24,9 +25,9 @@ type Drag = { cornerId: string; x: number; y: number } | null
 
 export type EditorMode = 'draw' | 'measure'
 
-type EditorProps = { store: StoreApi<ProjectState>; floorId: string; mode?: EditorMode; onExport?: () => void }
+type EditorProps = { store: StoreApi<ProjectState>; floorId: string; mode?: EditorMode; onExport?: () => void; onFloorDeleted?: () => void }
 
-export function Editor({ store, floorId, mode = 'draw', onExport = () => {} }: EditorProps) {
+export function Editor({ store, floorId, mode = 'draw', onExport = () => {}, onFloorDeleted = () => {} }: EditorProps) {
   const project = useProject(store, (s) => s.history.present)
   const dispatch = useProject(store, (s) => s.dispatch)
   const undo = useProject(store, (s) => s.undo)
@@ -99,7 +100,7 @@ export function Editor({ store, floorId, mode = 'draw', onExport = () => {} }: E
       if (hitKind && id) setSelectedId(id)
       else {
         const t = hitTest(floor, world, radiusMm)
-        setSelectedId(t.kind === 'free' ? null : t.id)
+        setSelectedId(t.kind === 'free' ? roomAt(floor, world) : t.id)
       }
     },
     onDragStart: (p, target) => {
@@ -212,7 +213,7 @@ export function Editor({ store, floorId, mode = 'draw', onExport = () => {} }: E
             setView((v) => zoomAt(v, e.deltaY < 0 ? 1.1 : 1 / 1.1, { x: e.clientX - rect.left, y: e.clientY - rect.top }))
           }}
         >
-          <PlanSvg floor={shown} view={view} selectedId={measuring ? null : selectedId} showConfidence={measuring} askingWallId={askingWallId} ghost={previewFloor ? floor : null} />
+          <PlanSvg floor={shown} view={view} selectedId={measuring ? null : selectedId} showConfidence={measuring} askingWallId={askingWallId} ghost={previewFloor ? floor : null} below={measuring ? null : floorBelow(project, floor.id)} />
           {diagonal?.[0] && diagonal[1] && (() => {
             const a = toScreen(view, diagonal[0])
             const b = toScreen(view, diagonal[1])
@@ -247,7 +248,7 @@ export function Editor({ store, floorId, mode = 'draw', onExport = () => {} }: E
       </div>
       {measuring
         ? <MeasurePanel s={session} floor={floor} onExport={onExport} />
-        : <SelectionPanel project={project} floor={floor} selectedId={selectedId} onDelete={deleteSelected} dispatch={dispatch} />}
+        : <SelectionPanel project={project} floor={floor} selectedId={selectedId} onDelete={deleteSelected} onFloorDeleted={onFloorDeleted} dispatch={dispatch} />}
     </div>
   )
 }

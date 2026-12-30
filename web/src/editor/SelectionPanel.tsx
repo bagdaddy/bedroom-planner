@@ -3,6 +3,8 @@ import type { Command, Floor, Project } from '@designi/shared'
 import { deriveRooms } from '@designi/shared'
 import { findSelected } from './selection'
 import { OpeningFields } from './OpeningFields'
+import { FloorFields } from '../floors/FloorFields'
+import { RoomFields } from '../floors/RoomFields'
 import type { DispatchResult } from '../store/projectStore'
 
 type Props = {
@@ -10,12 +12,13 @@ type Props = {
   floor: Floor
   selectedId: string | null
   onDelete: () => void
+  onFloorDeleted: () => void
   dispatch: (c: Command) => DispatchResult
 }
 
 const mm = (v: number) => `${Math.round(v).toLocaleString('lt-LT')} mm`
 
-export function SelectionPanel({ project, floor, selectedId, onDelete, dispatch }: Props) {
+export function SelectionPanel({ project, floor, selectedId, onDelete, onFloorDeleted, dispatch }: Props) {
   const rooms = deriveRooms(floor)
   const doors = floor.walls.reduce((n, w) => n + w.openings.filter((o) => o.kind === 'door').length, 0)
   const selected = selectedId ? findSelected(project, selectedId) : null
@@ -38,11 +41,19 @@ export function SelectionPanel({ project, floor, selectedId, onDelete, dispatch 
               {selected.kind === 'wall' && <span className="mono">{mm(selected.wall.length.value)}</span>}
               {selected.kind === 'corner' && <span className="mono">{Math.round(selected.corner.angle.value)}°</span>}
               {selected.kind === 'opening' && <span className="mono">{selected.opening.kind}, {mm(selected.opening.width.value)}</span>}
-              <button type="button" className="btn-secondary" onClick={onDelete}>Delete</button>
+              {selected.kind === 'room' && <span className="mono">{selected.room.wallIds.length} walls</span>}
+              {selected.kind !== 'room' && <button type="button" className="btn-secondary" onClick={onDelete}>Delete</button>}
             </div>
             {selected.kind === 'opening' && <OpeningFields opening={selected.opening} wall={selected.wall} dispatch={dispatch} />}
+            {selected.kind === 'room' && <RoomFields floor={floor} room={selected.room} dispatch={dispatch} />}
+            {selected.kind === 'corner' && (
+              <button type="button" className="btn-secondary" onClick={() => dispatch({ type: 'setReferencePoint', floorId: floor.id, x: selected.corner.x, y: selected.corner.y })}>
+                Use as reference point
+              </button>
+            )}
           </section>
         )}
+        {!selected && <FloorFields key={floor.id} project={project} floor={floor} dispatch={dispatch} onDeleted={onFloorDeleted} />}
       </div>
     </aside>
   )

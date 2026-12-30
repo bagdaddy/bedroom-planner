@@ -1,5 +1,5 @@
 // What is under a point: a corner, a wall, or empty floor. World units (mm).
-import { projectOnSegment, type Floor } from '@designi/shared'
+import { deriveRooms, pointInPolygon, projectOnSegment, type Floor } from '@designi/shared'
 
 export type Target =
   | { kind: 'corner'; id: string; at: { x: number; y: number } }
@@ -28,4 +28,10 @@ export function hitTest(floor: Floor, p: { x: number; y: number }, radius: numbe
   }
   if (wall) return { kind: 'wall', id: wall.id, at: wall.at, t: wall.t }
   return { kind: 'free', at: { x: p.x, y: p.y } }
+}
+
+/** The smallest room containing the point, if any (a room inside a room wins). */
+export function roomAt(floor: Floor, p: { x: number; y: number }): string | null {
+  const inside = deriveRooms(floor).filter((r) => pointInPolygon(p, r.polygon))
+  return inside.sort((a, b) => a.area - b.area)[0]?.id ?? null
 }
