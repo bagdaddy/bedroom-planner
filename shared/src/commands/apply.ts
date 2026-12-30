@@ -8,6 +8,8 @@ import { derivedDim, followWall, startFromWallStart } from '../model/openings'
 import { dist, projectOnSegment } from '../geometry/vec'
 import type { Command } from './types'
 import { solveFloor } from '../solver/solve'
+import { mergeWalls } from './merge'
+import { forgetDrawnAngle } from './drawn'
 import { CommandError, cornerById, cornerOf, floorById, measurementById, openingById, wallById } from './lookup'
 
 export type ApplyResult = { ok: true; project: Project } | { ok: false; error: string }
@@ -171,6 +173,8 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
     case 'snapOn':
       delete cornerById(p, cmd.cornerId).corner.snapOff
       return
+    case 'mergeWalls':
+      return mergeWalls(p, cmd.cornerId)
     case 'solveFloor': {
       const index = p.floors.findIndex((f) => f.id === cmd.floorId)
       if (index < 0) throw new CommandError(`floor "${cmd.floorId}" not found`)
@@ -184,16 +188,6 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
       wall.openings = wall.openings.filter((o) => o.id !== cmd.openingId)
       return
     }
-  }
-}
-
-/** The user re-drew these corners: forget the solver's drawn angle and snap there. */
-function forgetDrawnAngle(floor: Floor, ids: ReadonlySet<string>): void {
-  for (const c of floor.corners) {
-    if (!ids.has(c.id)) continue
-    delete c.drawnAngle
-    delete c.snap
-    if (c.angle.confirmed) c.angle = dim(c.angle.value, 'sketch')
   }
 }
 

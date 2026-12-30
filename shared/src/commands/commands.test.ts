@@ -220,3 +220,52 @@ describe('drawn angles', () => {
     expect(corner(p, 'c1').angle.confirmed).toBe(false)
   })
 })
+
+describe('mergeWalls', () => {
+  /** A 4000 x 3000 rectangle whose bottom wall is split at x = 1500 by corner c5. */
+  function splitRect() {
+    return ok(rectangle(4000, 3000), { type: 'splitWall', wallId: 'w1', newCornerId: 'c5', newWallId: 'w5', at: { x: 1500, y: 0 } })
+  }
+
+  it('joins the two walls at a straight corner; the wall ending there keeps its id', () => {
+    const p = ok(splitRect(), { type: 'mergeWalls', cornerId: 'c5' })
+    expect(floor(p).corners.map((c) => c.id)).not.toContain('c5')
+    expect(floor(p).walls.map((w) => w.id)).not.toContain('w5')
+    const w1 = floor(p).walls.find((w) => w.id === 'w1')!
+    expect(w1).toMatchObject({ from: 'c1', to: 'c2' })
+    expect(w1.length.value).toBeCloseTo(4000, 6)
+  })
+
+  it('keeps openings at the same place on the joined wall', () => {
+    let p = splitRect()
+    p = ok(p, { type: 'addOpening', wallId: 'w5', opening: door('d1', 'c2', 500) })
+    p = ok(p, { type: 'mergeWalls', cornerId: 'c5' })
+    const w1 = floor(p).walls.find((w) => w.id === 'w1')!
+    expect(w1.openings).toHaveLength(1)
+    const d = w1.openings[0]!
+    // 500 mm from c2 on the right half is 500 mm from c2 on the whole wall
+    expect(d.anchorCorner === 'c2' ? d.offset.value : 4000 - d.offset.value - d.width.value).toBeCloseTo(500, 6)
+  })
+
+  it('a confirmed length survives only when both halves were confirmed', () => {
+    let p = splitRect()
+    p = ok(p, { type: 'setLength', wallId: 'w1', value: 1500, source: 'typed' })
+    const one = ok(p, { type: 'mergeWalls', cornerId: 'c5' })
+    expect(floor(one).walls.find((w) => w.id === 'w1')!.length.confirmed).toBe(false)
+    p = ok(p, { type: 'setLength', wallId: 'w5', value: 2500, source: 'typed' })
+    const both = ok(p, { type: 'mergeWalls', cornerId: 'c5' })
+    expect(floor(both).walls.find((w) => w.id === 'w1')!.length).toMatchObject({ value: 4000, confirmed: true })
+  })
+
+  it('refuses a corner that is not between exactly two walls', () => {
+    const r = applyCommand(rectangle(4000, 3000), { type: 'mergeWalls', cornerId: 'c1' })
+    expect(r.ok).toBe(false)
+  })
+
+  it('moves measurements and the anchor off the removed corner', () => {
+    let p = splitRect()
+    p = ok(p, { type: 'addMeasurement', floorId: 'f1', measurement: { id: 'm1', a: 'c5', b: 'c3', value: 3500, source: 'typed' } })
+    p = ok(p, { type: 'mergeWalls', cornerId: 'c5' })
+    expect(floor(p).measurements).toEqual([])
+  })
+})
