@@ -1,0 +1,72 @@
+{
+  "project": "Angled room",
+  "storeys": [
+    {
+      "name": "Ground floor",
+      "elevation": 0,
+      "walls": [
+        {
+          "name": "Wall 1",
+          "length": 5000,
+          "height": 2700,
+          "volume": 1350000000,
+          "openings": []
+        },
+        {
+          "name": "Wall 2",
+          "length": 2000,
+          "height": 2700,
+          "volume": 540000000,
+          "openings": []
+        },
+        {
+          "name": "Wall 3",
+          "length": 2828.42712474619,
+          "height": 2700,
+          "volume": 619675323.6814688,
+          "openings": [
+            {
+              "kind": "window",
+              "start": 600,
+              "width": 1200
+            }
+          ]
+        },
+        {
+          "name": "Wall 4",
+          "length": 3000,
+          "height": 2700,
+          "volume": 810000000,
+          "openings": []
+        },
+        {
+          "name": "Wall 5",
+          "length": 4000,
+          "height": 2700,
+          "volume": 912000000,
+          "openings": [
+            {
+              "kind": "door",
+              "start": 1000,
+              "width": 800
+            }
+          ]
+        }
+      ],
+      "spaces": 1
+    }
+  ],
+  "dxf": [
+    {
+      "file": "angled-ground-floor.dxf",
+      "floor": "Ground floor",
+      "wallLengths": [
+        5000,
+        2000,
+        2828.42712474619,
+        3000,
+        4000
+      ]
+    }
+  ]
+}

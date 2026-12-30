@@ -1,0 +1,151 @@
+{
+  "project": "Namas 'Žvėrynas'",
+  "storeys": [
+    {
+      "name": "Pirmas aukštas",
+      "elevation": 0,
+      "walls": [
+        {
+          "name": "Wall 1",
+          "length": 5000,
+          "height": 2700,
+          "volume": 2916562500,
+          "openings": [
+            {
+              "kind": "window",
+              "start": 1500,
+              "width": 1500
+            }
+          ]
+        },
+        {
+          "name": "Wall 2",
+          "length": 5000,
+          "height": 2700,
+          "volume": 3015000000,
+          "openings": [
+            {
+              "kind": "window",
+              "start": 1800,
+              "width": 1200
+            }
+          ]
+        },
+        {
+          "name": "Wall 3",
+          "length": 3000,
+          "height": 2700,
+          "volume": 2016562500,
+          "openings": []
+        },
+        {
+          "name": "Wall 4",
+          "length": 5000,
+          "height": 2700,
+          "volume": 2902500000,
+          "openings": [
+            {
+              "kind": "door",
+              "start": 1500,
+              "width": 900
+            }
+          ]
+        },
+        {
+          "name": "Wall 5",
+          "length": 3000,
+          "height": 2700,
+          "volume": 2016562500,
+          "openings": []
+        },
+        {
+          "name": "Wall 6",
+          "length": 5000,
+          "height": 2700,
+          "volume": 3366562500,
+          "openings": []
+        },
+        {
+          "name": "Wall 7",
+          "length": 5000,
+          "height": 2700,
+          "volume": 1148250000,
+          "openings": [
+            {
+              "kind": "door",
+              "start": 2000,
+              "width": 800
+            }
+          ]
+        }
+      ],
+      "spaces": 2
+    },
+    {
+      "name": "Antras aukštas",
+      "elevation": 2900,
+      "walls": [
+        {
+          "name": "Wall 1",
+          "length": 5000,
+          "height": 3100,
+          "volume": 3425000000,
+          "openings": [
+            {
+              "kind": "window",
+              "start": 1500,
+              "width": 1500
+            }
+          ]
+        },
+        {
+          "name": "Wall 2",
+          "length": 5000,
+          "height": 3100,
+          "volume": 3875000000,
+          "openings": []
+        },
+        {
+          "name": "Wall 3",
+          "length": 5000,
+          "height": 3100,
+          "volume": 3875000000,
+          "openings": []
+        },
+        {
+          "name": "Wall 4",
+          "length": 5000,
+          "height": 3100,
+          "volume": 3875000000,
+          "openings": []
+        }
+      ],
+      "spaces": 1
+    }
+  ],
+  "dxf": [
+    {
+      "file": "two-floors-pirmas-aukstas.dxf",
+      "floor": "Pirmas aukštas",
+      "wallLengths": [
+        5000,
+        5000,
+        3000,
+        5000,
+        3000,
+        5000,
+        5000
+      ]
+    },
+    {
+      "file": "two-floors-antras-aukstas.dxf",
+      "floor": "Antras aukštas",
+      "wallLengths": [
+        5000,
+        5000,
+        5000,
+        5000
+      ]
+    }
+  ]
+}

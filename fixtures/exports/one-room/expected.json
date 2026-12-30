@@ -1,0 +1,64 @@
+{
+  "project": "One room",
+  "storeys": [
+    {
+      "name": "Ground floor",
+      "elevation": 0,
+      "walls": [
+        {
+          "name": "Wall 1",
+          "length": 4000,
+          "height": 2700,
+          "volume": 912000000,
+          "openings": [
+            {
+              "kind": "door",
+              "start": 500,
+              "width": 800
+            }
+          ]
+        },
+        {
+          "name": "Wall 2",
+          "length": 3000,
+          "height": 2700,
+          "volume": 666000000,
+          "openings": [
+            {
+              "kind": "window",
+              "start": 900,
+              "width": 1200
+            }
+          ]
+        },
+        {
+          "name": "Wall 3",
+          "length": 4000,
+          "height": 2700,
+          "volume": 1080000000,
+          "openings": []
+        },
+        {
+          "name": "Wall 4",
+          "length": 3000,
+          "height": 2700,
+          "volume": 810000000,
+          "openings": []
+        }
+      ],
+      "spaces": 1
+    }
+  ],
+  "dxf": [
+    {
+      "file": "one-room-ground-floor.dxf",
+      "floor": "Ground floor",
+      "wallLengths": [
+        4000,
+        3000,
+        4000,
+        3000
+      ]
+    }
+  ]
+}

@@ -1,0 +1,508 @@
+{
+  "id": "fixture-two-floors",
+  "name": "Namas 'Žvėrynas'",
+  "startedFrom": "sketch",
+  "floors": [
+    {
+      "id": "f1",
+      "name": "Pirmas aukštas",
+      "elevation": 0,
+      "wallHeight": 2700,
+      "slabThickness": 200,
+      "referencePoint": {
+        "x": 5000,
+        "y": 5000
+      },
+      "corners": [
+        {
+          "id": "c1",
+          "x": 0,
+          "y": 0,
+          "angle": {
+            "value": 90,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1000,
+            "confirmed": false
+          }
+        },
+        {
+          "id": "c2",
+          "x": 8000,
+          "y": 0,
+          "angle": {
+            "value": 90,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1000,
+            "confirmed": false
+          }
+        },
+        {
+          "id": "c3",
+          "x": 8000,
+          "y": 5000,
+          "angle": {
+            "value": 90,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1000,
+            "confirmed": false
+          }
+        },
+        {
+          "id": "c4",
+          "x": 0,
+          "y": 5000,
+          "angle": {
+            "value": 90,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1000,
+            "confirmed": false
+          }
+        },
+        {
+          "id": "c5",
+          "x": 5000,
+          "y": 0,
+          "angle": {
+            "value": 180,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1000,
+            "confirmed": false
+          }
+        },
+        {
+          "id": "c6",
+          "x": 5000,
+          "y": 5000,
+          "angle": {
+            "value": 180,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1000,
+            "confirmed": false
+          }
+        }
+      ],
+      "walls": [
+        {
+          "id": "w1",
+          "from": "c1",
+          "to": "c5",
+          "length": {
+            "value": 5000,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1250,
+            "confirmed": false
+          },
+          "thickness": {
+            "value": 250,
+            "source": "typed",
+            "confidence": 1,
+            "toleranceMm": 5,
+            "confirmed": true
+          },
+          "carriesFurniture": false,
+          "openings": [
+            {
+              "id": "win1",
+              "kind": "window",
+              "anchorCorner": "c1",
+              "offset": {
+                "value": 1500,
+                "source": "sketch",
+                "confidence": 0,
+                "toleranceMm": 1000,
+                "confirmed": false
+              },
+              "width": {
+                "value": 1500,
+                "source": "sketch",
+                "confidence": 0,
+                "toleranceMm": 1000,
+                "confirmed": false
+              },
+              "sill": 900,
+              "head": 2100
+            }
+          ]
+        },
+        {
+          "id": "w2",
+          "from": "c2",
+          "to": "c3",
+          "length": {
+            "value": 5000,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1250,
+            "confirmed": false
+          },
+          "thickness": {
+            "value": 250,
+            "source": "typed",
+            "confidence": 1,
+            "toleranceMm": 5,
+            "confirmed": true
+          },
+          "carriesFurniture": false,
+          "openings": [
+            {
+              "id": "win2",
+              "kind": "window",
+              "anchorCorner": "c2",
+              "offset": {
+                "value": 1800,
+                "source": "sketch",
+                "confidence": 0,
+                "toleranceMm": 1000,
+                "confirmed": false
+              },
+              "width": {
+                "value": 1200,
+                "source": "sketch",
+                "confidence": 0,
+                "toleranceMm": 1000,
+                "confirmed": false
+              },
+              "sill": 900,
+              "head": 2100
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "from": "c3",
+          "to": "c6",
+          "length": {
+            "value": 3000,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1000,
+            "confirmed": false
+          },
+          "thickness": {
+            "value": 250,
+            "source": "typed",
+            "confidence": 1,
+            "toleranceMm": 5,
+            "confirmed": true
+          },
+          "carriesFurniture": false,
+          "openings": []
+        },
+        {
+          "id": "w4",
+          "from": "c4",
+          "to": "c1",
+          "length": {
+            "value": 5000,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1250,
+            "confirmed": false
+          },
+          "thickness": {
+            "value": 250,
+            "source": "typed",
+            "confidence": 1,
+            "toleranceMm": 5,
+            "confirmed": true
+          },
+          "carriesFurniture": false,
+          "openings": [
+            {
+              "id": "d1",
+              "kind": "door",
+              "anchorCorner": "c4",
+              "offset": {
+                "value": 1500,
+                "source": "sketch",
+                "confidence": 0,
+                "toleranceMm": 1000,
+                "confirmed": false
+              },
+              "width": {
+                "value": 900,
+                "source": "sketch",
+                "confidence": 0,
+                "toleranceMm": 1000,
+                "confirmed": false
+              },
+              "sill": 0,
+              "head": 2100
+            }
+          ]
+        },
+        {
+          "id": "w5",
+          "from": "c5",
+          "to": "c2",
+          "length": {
+            "value": 3000,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1000,
+            "confirmed": false
+          },
+          "thickness": {
+            "value": 250,
+            "source": "typed",
+            "confidence": 1,
+            "toleranceMm": 5,
+            "confirmed": true
+          },
+          "carriesFurniture": false,
+          "openings": []
+        },
+        {
+          "id": "w6",
+          "from": "c6",
+          "to": "c4",
+          "length": {
+            "value": 5000,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1250,
+            "confirmed": false
+          },
+          "thickness": {
+            "value": 250,
+            "source": "typed",
+            "confidence": 1,
+            "toleranceMm": 5,
+            "confirmed": true
+          },
+          "carriesFurniture": false,
+          "openings": []
+        },
+        {
+          "id": "w7",
+          "from": "c5",
+          "to": "c6",
+          "length": {
+            "value": 5000,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1250,
+            "confirmed": false
+          },
+          "thickness": {
+            "value": 100,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1000,
+            "confirmed": false
+          },
+          "carriesFurniture": false,
+          "openings": [
+            {
+              "id": "d2",
+              "kind": "door",
+              "anchorCorner": "c5",
+              "offset": {
+                "value": 2000,
+                "source": "sketch",
+                "confidence": 0,
+                "toleranceMm": 1000,
+                "confirmed": false
+              },
+              "width": {
+                "value": 800,
+                "source": "sketch",
+                "confidence": 0,
+                "toleranceMm": 1000,
+                "confirmed": false
+              },
+              "sill": 0,
+              "head": 2100
+            }
+          ]
+        }
+      ],
+      "roomHeights": {},
+      "measurements": [],
+      "anchorCornerIds": [],
+      "recheck": []
+    },
+    {
+      "id": "f2",
+      "name": "Antras aukštas",
+      "elevation": 2900,
+      "wallHeight": 2700,
+      "slabThickness": 200,
+      "referencePoint": {
+        "x": 5000,
+        "y": 5000
+      },
+      "corners": [
+        {
+          "id": "uc1",
+          "x": 0,
+          "y": 0,
+          "angle": {
+            "value": 90,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1000,
+            "confirmed": false
+          }
+        },
+        {
+          "id": "uc2",
+          "x": 5000,
+          "y": 0,
+          "angle": {
+            "value": 90,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1000,
+            "confirmed": false
+          }
+        },
+        {
+          "id": "uc3",
+          "x": 5000,
+          "y": 5000,
+          "angle": {
+            "value": 90,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1000,
+            "confirmed": false
+          }
+        },
+        {
+          "id": "uc4",
+          "x": 0,
+          "y": 5000,
+          "angle": {
+            "value": 90,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1000,
+            "confirmed": false
+          }
+        }
+      ],
+      "walls": [
+        {
+          "id": "uw1",
+          "from": "uc1",
+          "to": "uc2",
+          "length": {
+            "value": 5000,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1250,
+            "confirmed": false
+          },
+          "thickness": {
+            "value": 250,
+            "source": "typed",
+            "confidence": 1,
+            "toleranceMm": 5,
+            "confirmed": true
+          },
+          "carriesFurniture": false,
+          "openings": [
+            {
+              "id": "uwin1",
+              "kind": "window",
+              "anchorCorner": "uc1",
+              "offset": {
+                "value": 1500,
+                "source": "sketch",
+                "confidence": 0,
+                "toleranceMm": 1000,
+                "confirmed": false
+              },
+              "width": {
+                "value": 1500,
+                "source": "sketch",
+                "confidence": 0,
+                "toleranceMm": 1000,
+                "confirmed": false
+              },
+              "sill": 900,
+              "head": 2100
+            }
+          ]
+        },
+        {
+          "id": "uw2",
+          "from": "uc2",
+          "to": "uc3",
+          "length": {
+            "value": 5000,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1250,
+            "confirmed": false
+          },
+          "thickness": {
+            "value": 250,
+            "source": "typed",
+            "confidence": 1,
+            "toleranceMm": 5,
+            "confirmed": true
+          },
+          "carriesFurniture": false,
+          "openings": []
+        },
+        {
+          "id": "uw3",
+          "from": "uc3",
+          "to": "uc4",
+          "length": {
+            "value": 5000,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1250,
+            "confirmed": false
+          },
+          "thickness": {
+            "value": 250,
+            "source": "typed",
+            "confidence": 1,
+            "toleranceMm": 5,
+            "confirmed": true
+          },
+          "carriesFurniture": false,
+          "openings": []
+        },
+        {
+          "id": "uw4",
+          "from": "uc4",
+          "to": "uc1",
+          "length": {
+            "value": 5000,
+            "source": "sketch",
+            "confidence": 0,
+            "toleranceMm": 1250,
+            "confirmed": false
+          },
+          "thickness": {
+            "value": 250,
+            "source": "typed",
+            "confidence": 1,
+            "toleranceMm": 5,
+            "confirmed": true
+          },
+          "carriesFurniture": false,
+          "openings": []
+        }
+      ],
+      "roomHeights": {
+        "r-ok8q4j": 3100
+      },
+      "measurements": [],
+      "anchorCornerIds": [],
+      "recheck": []
+    }
+  ]
+}
