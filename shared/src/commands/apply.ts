@@ -11,6 +11,7 @@ import { solveFloor } from '../solver/solve'
 import { mergeWalls } from './merge'
 import { alignFloor, deleteFloor, setFloor, setReferencePoint } from './floors'
 import { carryRoomHeights } from '../rooms/heights'
+import { deriveRooms } from '../rooms/rooms'
 import { forgetDrawnAngle, forgetDrawnLength } from './drawn'
 import { CommandError, cornerById, cornerOf, floorById, measurementById, openingById, wallById } from './lookup'
 
@@ -79,7 +80,7 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
         elevation: cmd.floor.elevation,
         wallHeight: cmd.floor.wallHeight ?? DEFAULT_WALL_HEIGHT_MM,
         slabThickness: cmd.floor.slabThickness ?? DEFAULT_SLAB_MM,
-        referencePoint: { x: 0, y: 0 },
+        referencePoint: null,
         corners: [],
         walls: [],
         roomHeights: {},
@@ -100,6 +101,7 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
       return
     case 'setRoomHeight': {
       const f = floorById(p, cmd.floorId)
+      if (cmd.value !== null && !deriveRooms(f).some((r) => r.id === cmd.roomId)) throw new CommandError(`there is no room ${cmd.roomId} on ${f.name}`)
       if (cmd.value === null) delete f.roomHeights[cmd.roomId]
       else f.roomHeights[cmd.roomId] = cmd.value
       return
@@ -166,21 +168,27 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
     case 'setCarriesFurniture':
       wallById(p, cmd.wallId).wall.carriesFurniture = cmd.value
       return
-    case 'addOpening':
-      wallById(p, cmd.wallId).wall.openings.push(cmd.opening)
-      return
-    case 'updateOpening':
-      Object.assign(openingById(p, cmd.openingId).opening, cmd.patch)
-      return
+    case 'addOpening': {
+      const { wall } = wallById(p, cmd.wallId)
+      wall.openings.push(cmd.opening)
+      return refuseOverlap(wall, cmd.opening.id)
+    }
+    case 'updateOpening': {
+      const { wall, opening } = openingById(p, cmd.openingId)
+      Object.assign(opening, cmd.patch)
+      return refuseOverlap(wall, opening.id)
+    }
     case 'setOpeningOffset': {
-      const { opening } = openingById(p, cmd.openingId)
+      const { wall, opening } = openingById(p, cmd.openingId)
       opening.offset = dim(cmd.value, cmd.source)
       if (cmd.anchorCorner !== undefined) opening.anchorCorner = cmd.anchorCorner
-      return
+      return refuseOverlap(wall, opening.id)
     }
-    case 'setOpeningWidth':
-      openingById(p, cmd.openingId).opening.width = dim(cmd.value, cmd.source)
-      return
+    case 'setOpeningWidth': {
+      const { wall, opening } = openingById(p, cmd.openingId)
+      opening.width = dim(cmd.value, cmd.source)
+      return refuseOverlap(wall, opening.id)
+    }
     case 'addMeasurement': {
       const { value, source, ...rest } = cmd.measurement
       const floor = floorById(p, cmd.floorId)
@@ -248,11 +256,49 @@ function moveCorner(p: Project, cornerId: string, x: number, y: number): void {
   forgetDrawnLength(floor, new Set(floor.walls.filter((w) => w.from === cornerId || w.to === cornerId).map((w) => w.id)))
   for (const wall of floor.walls) {
     if (wall.from !== cornerId && wall.to !== cornerId) continue
-    if (wall.length.confirmed) continue
     const old = wall.length.value
     const next = wallLength(floor, wall)
-    wall.length = dim(next, wall.length.source)
+    // a drag that changes a measured length beyond its tolerance: the measurement no longer
+    // describes the wall, so it is to be measured again (like "Measure it again")
+    if (wall.length.confirmed && Math.abs(next - old) <= wall.length.toleranceMm) continue
+    if (wall.length.confirmed && !floor.recheck.includes(wall.id)) floor.recheck.push(wall.id)
+    wall.length = dim(next, wall.length.confirmed ? 'sketch' : wall.length.source)
     wall.openings = wall.openings.map((o) => followWall(o, old, next))
+  }
+  doubtStretchedMeasurements(floor, cornerId)
+}
+
+/**
+ * Placing or resizing an opening may not make it overlap another on its wall (touching is fine).
+ * Only checked here: a measured wall length that squeezes sketched openings together must not be
+ * refused, and the 3D model clips any overlap that leaves (model3d/walls.ts).
+ */
+function refuseOverlap(wall: Wall, openingId: string): void {
+  const moved = wall.openings.find((o) => o.id === openingId)!
+  const s0 = startFromWallStart(wall, moved)
+  const s1 = s0 + moved.width.value
+  const hit = wall.openings.find((o) => {
+    if (o.id === openingId) return false
+    const t0 = startFromWallStart(wall, o)
+    return t0 < s1 - OVERLAP_EPS_MM && t0 + o.width.value > s0 + OVERLAP_EPS_MM
+  })
+  if (hit) throw new CommandError(`${moved.kind} would overlap ${hit.kind} ${hit.id} on this wall`)
+}
+
+const OVERLAP_EPS_MM = 1e-6
+
+/** Measured diagonals from a moved corner that no longer fit become values to measure again. */
+function doubtStretchedMeasurements(floor: Floor, cornerId: string): void {
+  const stretched = floor.measurements.filter((m) => {
+    if (m.a !== cornerId && m.b !== cornerId) return false
+    const a = cornerOf(floor, m.a)
+    const b = cornerOf(floor, m.b)
+    return Math.abs(dist(a, b) - m.value.value) > m.value.toleranceMm
+  })
+  floor.measurements = floor.measurements.filter((m) => !stretched.includes(m))
+  for (const m of stretched) {
+    const key = diagonalKey(m.a, m.b)
+    if (!floor.recheck.includes(key)) floor.recheck.push(key)
   }
 }
 
