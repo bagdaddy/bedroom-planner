@@ -66,3 +66,21 @@ test('a floor can be renamed and raised from its fields', async ({ page }) => {
   await floor.getByLabel('Slab thickness').press('Enter')
   await expect(floor.getByLabel('Slab thickness')).toHaveValue('250')
 })
+
+test('lining up waits until the floor below has a reference point', async ({ page }, testInfo) => {
+  await page.goto('/')
+  const floors = page.getByRole('navigation', { name: 'Floors' })
+  await page.getByRole('button', { name: 'Wall', exact: true }).click()
+  await drawChain(page, testInfo, [[0, 0], [4000, 0], [4000, 3000], [0, 3000], [0, 0]])
+  await floors.getByRole('button', { name: '+ Add floor' }).click()
+  await page.getByRole('button', { name: 'Wall', exact: true }).click()
+  await drawChain(page, testInfo, [[500, 300], [4500, 300], [4500, 3300], [500, 3300], [500, 300]])
+  await page.getByRole('button', { name: 'Select', exact: true }).click()
+  await tapMm(page, testInfo, 4500, 3300)
+  await page.getByRole('button', { name: 'Use as reference point' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: /Line up with Floor 1/ })).toBeDisabled()
+  await expect(page.getByTestId('align-hint')).toContainText('Floor 1')
+  // nothing moved
+  await expect(page.locator(cornerAt(4500, 3300))).toHaveCount(1)
+})

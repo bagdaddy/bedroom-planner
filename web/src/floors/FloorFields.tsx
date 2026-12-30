@@ -32,12 +32,22 @@ export function FloorFields({ project, floor, dispatch, onDeleted }: Props) {
       <NumberField label="Wall height" value={floor.wallHeight} onCommit={(v) => dispatch({ type: 'setWallHeight', floorId: floor.id, value: v }).ok} />
       <NumberField label="Slab thickness" value={floor.slabThickness} onCommit={(v) => dispatch({ type: 'setFloor', floorId: floor.id, patch: { slabThickness: v } }).ok} />
       <p className="muted small" data-testid="reference-point">
-        Reference point <span className="mono">{Math.round(floor.referencePoint.x)}, {Math.round(floor.referencePoint.y)}</span>. Select a corner (a stairwell corner works well) to move it.
+        {floor.referencePoint
+          ? <>Reference point <span className="mono">{Math.round(floor.referencePoint.x)}, {Math.round(floor.referencePoint.y)}</span>. Select another corner to move it.</>
+          : 'No reference point yet. Select a corner that is in the same place on every floor (a stairwell corner works well) and use it as the reference point.'}
       </p>
       {below && (
-        <button type="button" className="btn-secondary" onClick={() => dispatch({ type: 'alignFloor', floorId: floor.id, toFloorId: below.id })}>
-          Line up with {below.name} at the reference point
-        </button>
+        <>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={!floor.referencePoint || !below.referencePoint}
+            onClick={() => dispatch({ type: 'alignFloor', floorId: floor.id, toFloorId: below.id })}
+          >
+            Line up with {below.name} at the reference point
+          </button>
+          {!below.referencePoint && <p className="muted small" data-testid="align-hint">Set the reference point on {below.name} first, at the same corner.</p>}
+        </>
       )}
       {project.floors.length > 1 && (
         <button

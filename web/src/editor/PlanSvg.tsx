@@ -109,7 +109,7 @@ export const PlanSvg = memo(function PlanSvg({ floor, view, selectedId, askingWa
           })}
         </g>
       )}
-      {!showConfidence && (() => {
+      {!showConfidence && floor.referencePoint && (() => {
         const r = toScreen(view, floor.referencePoint)
         return (
           <g data-layer="reference-point" pointerEvents="none" transform={`translate(${r.x} ${r.y})`}>

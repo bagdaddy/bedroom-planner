@@ -9,13 +9,8 @@ type Props = { project: Project; floorId: string; onFloor: (id: string) => void;
 export function FloorBar({ project, floorId, onFloor, dispatch }: Props) {
   const add = () => {
     const floor = nextFloor(project, newId('f'))
-    const top = byElevation(project).at(-1)!
-    // start the new floor lined up with the one below: same reference point
-    const r = dispatch({
-      type: 'batch',
-      label: 'Add floor',
-      commands: [{ type: 'addFloor', floor }, { type: 'setReferencePoint', floorId: floor.id, x: top.referencePoint.x, y: top.referencePoint.y }],
-    })
+    // no reference point yet: the user picks the stairwell corner on each floor
+    const r = dispatch({ type: 'addFloor', floor })
     if (r.ok) onFloor(floor.id)
   }
   return (

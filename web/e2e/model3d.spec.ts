@@ -53,3 +53,39 @@ test('a verified plan with a door shows in 3D, and a new height shows straight a
   await steps.getByRole('button', { name: /3D and export/ }).click()
   await expect(view).toHaveAttribute('data-top', '3100')
 })
+
+test('a two-floor plan shows both floors stacked in 3D and follows a height change (W2-3)', async ({ page }, testInfo) => {
+  await page.goto('/')
+  const steps = page.getByRole('navigation', { name: 'Steps' })
+  const floors = page.getByRole('navigation', { name: 'Floors' })
+  const drawAndMeasure = async () => {
+    await steps.getByRole('button', { name: 'Draw' }).click()
+    await page.getByRole('button', { name: 'Wall', exact: true }).click()
+    await drawChain(page, testInfo, [[0, 0], [4000, 0], [4000, 3000], [0, 3000], [0, 0]])
+    await steps.getByRole('button', { name: 'Measure' }).click()
+    await page.getByLabel('Length').fill('4000')
+    await page.getByRole('button', { name: 'Confirm' }).click()
+    await page.getByLabel('Length').fill('3000')
+    await page.getByRole('button', { name: 'Confirm' }).click()
+    await expect(page.getByTestId('verified')).toBeVisible()
+  }
+  await drawAndMeasure()
+  await steps.getByRole('button', { name: 'Draw' }).click()
+  await floors.getByRole('button', { name: '+ Add floor' }).click()
+  await drawAndMeasure()
+  await page.getByRole('button', { name: 'Go to 3D and export' }).click()
+
+  const view = page.getByTestId('model-3d')
+  await expect(view).toHaveAttribute('data-floors', '2')
+  await expect(view).toHaveAttribute('data-walls', '8')
+  // floor 2 sits on floor 1: 2700 wall + 200 slab, then its own 2700
+  await expect(view).toHaveAttribute('data-top', '5600')
+
+  await steps.getByRole('button', { name: 'Draw' }).click()
+  await page.getByRole('button', { name: 'Select', exact: true }).click()
+  await tapMm(page, testInfo, 2000, 1500)
+  await page.getByTestId('room-fields').getByLabel('Room height').fill('3100')
+  await page.getByTestId('room-fields').getByLabel('Room height').press('Enter')
+  await steps.getByRole('button', { name: /3D and export/ }).click()
+  await expect(view).toHaveAttribute('data-top', '6000')
+})

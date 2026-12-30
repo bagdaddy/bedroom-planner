@@ -21,7 +21,7 @@ export function blankProject(id = 'p-local'): Project {
         elevation: 0,
         wallHeight: 2700,
         slabThickness: 200,
-        referencePoint: { x: 0, y: 0 },
+        referencePoint: null,
         corners: [],
         walls: [],
         roomHeights: {},
