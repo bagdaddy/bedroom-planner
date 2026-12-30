@@ -60,5 +60,9 @@
         3000
       ]
     }
-  ]
+  ],
+  "dxf3d": {
+    "file": "one-room-3d.dxf",
+    "maxHalfThickness": 50
+  }
 }

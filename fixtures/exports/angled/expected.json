@@ -68,5 +68,9 @@
         4000
       ]
     }
-  ]
+  ],
+  "dxf3d": {
+    "file": "angled-3d.dxf",
+    "maxHalfThickness": 50
+  }
 }

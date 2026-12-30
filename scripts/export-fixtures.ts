@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { EXPORT_PLANS } from '../shared/src/test-fixtures/exportPlans'
-import { deriveRooms, dxfPlan, fileStem, ifcFile, startFromWallStart, wallFaces, wallHeights, type Floor, type Project } from '../shared/src/index'
+import { deriveRooms, dxf3d, dxfPlan, fileStem, ifcFile, startFromWallStart, wallFaces, wallHeights, type Floor, type Project } from '../shared/src/index'
 
 const OUT = join(import.meta.dirname, '..', 'fixtures', 'exports')
 const STAMP = '2026-01-01T00:00:00'
@@ -34,7 +34,9 @@ function files(key: string, project: Project): Record<string, string> {
     project: project.name,
     storeys: floors.map((f) => ({ name: f.name, elevation: f.elevation, walls: wallVolumes(f), spaces: deriveRooms(f).length })),
     dxf: floors.map((f) => ({ file: `${fileStem(key, f.name)}.dxf`, floor: f.name, wallLengths: f.walls.map((w) => w.length.value) })),
+    dxf3d: { file: `${key}-3d.dxf`, maxHalfThickness: Math.max(...floors.flatMap((f) => f.walls.map((w) => w.thickness.value / 2))) },
   }
+  out[`${key}-3d.dxf`] = dxf3d(project)
   for (const f of floors) out[`${fileStem(key, f.name)}.dxf`] = dxfPlan(project, f.id)
   out['expected.json'] = `${JSON.stringify(expected, null, 2)}\n`
   return out

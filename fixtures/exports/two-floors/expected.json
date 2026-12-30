@@ -147,5 +147,9 @@
         5000
       ]
     }
-  ]
+  ],
+  "dxf3d": {
+    "file": "two-floors-3d.dxf",
+    "maxHalfThickness": 125
+  }
 }

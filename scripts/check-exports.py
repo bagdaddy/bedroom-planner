@@ -92,6 +92,30 @@ def check_dxf(path: Path, want: dict) -> None:
     check(any(want["floor"] in t for t in texts), f"{path.name}: floor name {want['floor']!r} not in texts")
 
 
+def check_dxf3d(path: Path, expected: dict) -> None:
+    doc = ezdxf.readfile(str(path))
+    audit = doc.audit()
+    check(not audit.errors and not audit.fixes, f"{path.name}: audit {len(audit.errors)} errors, {len(audit.fixes)} fixes")
+    check(doc.header.get("$INSUNITS") == 4, f"{path.name}: $INSUNITS {doc.header.get('$INSUNITS')}, want 4 (mm)")
+    faces = list(doc.modelspace().query("3DFACE"))
+    for n, storey in enumerate(expected["storeys"], start=1):
+        layer = f"F{n}-A-WALL"
+        on = [f for f in faces if f.dxf.layer == layer]
+        check(bool(on), f"{path.name}: no faces on {layer}")
+        if not on:
+            continue
+        zs = [v.z for f in on for v in f.wcs_vertices()]
+        top = storey["elevation"] + max(w["height"] for w in storey["walls"])
+        check(abs(min(zs) - storey["elevation"]) < 1e-6 and abs(max(zs) - top) < 1e-6,
+              f"{path.name}: {layer} spans z {min(zs)}..{max(zs)}, want {storey['elevation']}..{top}")
+        kinds = {o["kind"] for w in storey["walls"] for o in w["openings"]}
+        for kind, suffix in (("door", "A-DOOR"), ("window", "A-GLAZ")):
+            if kind in kinds:
+                check(any(f.dxf.layer == f"F{n}-{suffix}" for f in faces), f"{path.name}: no {kind} panels on F{n}-{suffix}")
+    ys = [v.y for f in faces for v in f.wcs_vertices()]
+    check(max(ys) <= expected["dxf3d"]["maxHalfThickness"] + 1e-6, f"{path.name}: geometry at y={max(ys)}, mirrored?")
+
+
 def main(root: Path) -> int:
     plans = sorted(p for p in root.iterdir() if (p / "expected.json").exists())
     if not plans:
@@ -102,6 +126,7 @@ def main(root: Path) -> int:
         check_ifc(plan / f"{plan.name}.ifc", expected)
         for want in expected["dxf"]:
             check_dxf(plan / want["file"], want)
+        check_dxf3d(plan / expected["dxf3d"]["file"], expected)
         print(f"checked {plan.name}: {len(expected['storeys'])} storeys, {len(expected['dxf'])} DXF plans")
     for f in failures:
         print(f"FAIL {f}")
