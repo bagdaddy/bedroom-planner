@@ -5,13 +5,16 @@ import { isVerified, measurePlan } from './loop'
 import { gridFloor } from '../test-fixtures/build'
 import { solveFloor } from '../solver/solve'
 
+/** Median of 9 timed runs after 2 warm-up runs (JIT), so one slow run under load does not decide. */
 function median(f: () => void): number {
-  const times = Array.from({ length: 3 }, () => {
+  f()
+  f()
+  const times = Array.from({ length: 9 }, () => {
     const t0 = performance.now()
     f()
     return performance.now() - t0
   })
-  return times.sort((a, b) => a - b)[1]!
+  return times.sort((a, b) => a - b)[4]!
 }
 
 function sketchedGrid() {

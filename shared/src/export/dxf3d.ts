@@ -1,9 +1,11 @@
-// 3D DXF (W3-4): each wall as boxes around its openings (model3d.wallBoxes, no booleans), each box
-// six 3DFACEs; doors and windows as thin panels in their openings. Layers by floor and element
+// 3D DXF (W3-4): each wall as prisms around its openings (model3d.wallPieces, mitred like the IFC,
+// no booleans), as 3DFACEs; doors and windows as thin panels in their openings. Layers by floor and element
 // type (F1-A-WALL, F1-A-DOOR, F1-A-GLAZ, … numbered from the lowest floor). Millimetres, CAD y up.
 import { DxfWriter, Units, point3d } from '@tarikjabiri/dxf'
 import type { Project } from '../model/schema'
-import { buildingModel, wallBoxes, type WallBox, type WallSolid } from '../model3d/walls'
+import { buildingModel, wallPieces, type WallPiece, type WallSolid } from '../model3d/walls'
+import type { Vec } from '../geometry/vec'
+import { triangulate } from '../geometry/triangulate'
 import { toCad } from './cad'
 
 /** Thickness of the door and window panels. */
@@ -15,32 +17,27 @@ export function layer3d(floorNumber: number, kind: keyof typeof TYPES): string {
   return `F${floorNumber}-${TYPES[kind]}`
 }
 
-type P3 = { x: number; y: number; z: number }
-
-/** A point in the wall's frame (u along, v across, z up) in CAD coordinates. */
-function worldOf(s: WallSolid) {
-  const across = { x: -s.direction.y, y: s.direction.x }
-  return (u: number, v: number, z: number): P3 => {
-    const c = toCad({ x: s.start.x + s.direction.x * u + across.x * v, y: s.start.y + s.direction.y * u + across.y * v })
-    return { x: c.x, y: c.y, z: s.baseZ + z }
+/** A plan outline from z0 to z1 (absolute) as 3DFACEs: a quad per side, triangles for the caps. */
+function prism(w: DxfWriter, layer: string, outline: readonly Vec[], z0: number, z1: number) {
+  const pts = outline.map(toCad)
+  const at = (p: Vec, z: number) => point3d(p.x, p.y, z)
+  pts.forEach((a, i) => {
+    const b = pts[(i + 1) % pts.length]!
+    w.add3dFace(at(a, z0), at(b, z0), at(b, z1), at(a, z1), { layerName: layer })
+  })
+  for (const z of [z0, z1]) {
+    for (const [i, j, k] of triangulate(pts)) w.add3dFace(at(pts[i]!, z), at(pts[j]!, z), at(pts[k]!, z), at(pts[k]!, z), { layerName: layer })
   }
 }
 
-function box(w: DxfWriter, layer: string, at: (u: number, v: number, z: number) => P3, b: WallBox, v0: number, v1: number) {
-  const p = (u: number, v: number, z: number) => {
-    const q = at(u, v, z)
-    return point3d(q.x, q.y, q.z)
-  }
-  const quads: [number, number, number][][] = [
-    [[b.u0, v0, b.z0], [b.u1, v0, b.z0], [b.u1, v1, b.z0], [b.u0, v1, b.z0]], // bottom
-    [[b.u0, v0, b.z1], [b.u1, v0, b.z1], [b.u1, v1, b.z1], [b.u0, v1, b.z1]], // top
-    [[b.u0, v0, b.z0], [b.u1, v0, b.z0], [b.u1, v0, b.z1], [b.u0, v0, b.z1]], // face
-    [[b.u0, v1, b.z0], [b.u1, v1, b.z0], [b.u1, v1, b.z1], [b.u0, v1, b.z1]], // other face
-    [[b.u0, v0, b.z0], [b.u0, v1, b.z0], [b.u0, v1, b.z1], [b.u0, v0, b.z1]], // start end
-    [[b.u1, v0, b.z0], [b.u1, v1, b.z0], [b.u1, v1, b.z1], [b.u1, v0, b.z1]], // far end
-  ]
-  for (const q of quads) w.add3dFace(p(...q[0]!), p(...q[1]!), p(...q[2]!), p(...q[3]!), { layerName: layer })
+/** A door or window panel: a thin box across the hole, centred in the wall. */
+function panelOutline(s: WallSolid, u0: number, u1: number): Vec[] {
+  const n = { x: -s.direction.y, y: s.direction.x }
+  const p = (u: number, v: number) => ({ x: s.start.x + s.direction.x * u + n.x * v, y: s.start.y + s.direction.y * u + n.y * v })
+  return [p(u0, -PANEL / 2), p(u1, -PANEL / 2), p(u1, PANEL / 2), p(u0, PANEL / 2)]
 }
+
+const piece = (w: DxfWriter, layer: string, s: WallSolid, b: WallPiece) => prism(w, layer, b.outline, s.baseZ + b.z0, s.baseZ + b.z1)
 
 export function dxf3d(project: Project): string {
   const w = new DxfWriter()
@@ -49,11 +46,10 @@ export function dxf3d(project: Project): string {
     const n = i + 1
     for (const kind of Object.keys(TYPES) as (keyof typeof TYPES)[]) w.addLayer(layer3d(n, kind), COLOURS[kind], 'Continuous')
     for (const s of floor.walls) {
-      const at = worldOf(s)
-      for (const b of wallBoxes(s)) box(w, layer3d(n, 'wall'), at, b, -s.thickness / 2, s.thickness / 2)
+      for (const b of wallPieces(s)) piece(w, layer3d(n, 'wall'), s, b)
       for (const h of s.holes) {
         if (h.kind === 'gap') continue
-        box(w, layer3d(n, h.kind), at, { u0: h.u0, u1: h.u1, z0: h.z0, z1: Math.min(h.z1, s.height) }, -PANEL / 2, PANEL / 2)
+        prism(w, layer3d(n, h.kind), panelOutline(s, h.u0, h.u1), s.baseZ + h.z0, s.baseZ + Math.min(h.z1, s.height))
       }
     }
   })

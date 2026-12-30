@@ -62,4 +62,13 @@ function angled(): Project {
   ])
 }
 
-export const EXPORT_PLANS: Record<string, () => Project> = { 'one-room': oneRoom, 'two-floors': twoFloors, angled }
+/** A 6.0 × 6.0 m room around a 1.0 × 1.0 m shaft, raised to 3000 mm: a room with a hole. */
+function island(): Project {
+  const outer = polygonFloor([[0, 0], [6000, 0], [6000, 6000], [0, 6000]])
+  const shaft = polygonFloor([[2500, 2500], [3500, 2500], [3500, 3500], [2500, 3500]], { prefix: 's' })
+  const p: Project = { ...projectOf({ ...outer, corners: [...outer.corners, ...shaft.corners], walls: [...outer.walls, ...shaft.walls] }), id: 'fixture-island', name: 'Room around a shaft' }
+  const big = deriveRooms(p.floors[0]!).sort((a, b) => b.area - a.area)[0]!
+  return run(p, [{ type: 'setRoomHeight', floorId: 'f1', roomId: big.id, value: 3000 }, { type: 'addOpening', wallId: 'w1', opening: door('d1', 'c1', 1000) }])
+}
+
+export const EXPORT_PLANS: Record<string, () => Project> = { 'one-room': oneRoom, 'two-floors': twoFloors, angled, island }

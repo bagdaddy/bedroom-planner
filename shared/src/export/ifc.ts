@@ -41,10 +41,15 @@ function extrusion(c: Ctx, profile: Ref, depth: number, at: [number, number, num
   return c.s.add('IFCPRODUCTDEFINITIONSHAPE', NONE, NONE, list([rep]))
 }
 
-function polygonProfile(c: Ctx, pts: readonly Vec[]): Ref {
+function closedPolyline(c: Ctx, pts: readonly Vec[]): Ref {
   const refs = pts.map((p) => point(c, p.x, p.y))
-  const line = c.s.add('IFCPOLYLINE', list([...refs, refs[0]!]))
-  return c.s.add('IFCARBITRARYCLOSEDPROFILEDEF', enumOf('AREA'), NONE, line)
+  return c.s.add('IFCPOLYLINE', list([...refs, refs[0]!]))
+}
+
+/** An outline, with voids for any holes in it (a room around an island). */
+function polygonProfile(c: Ctx, pts: readonly Vec[], holes: readonly (readonly Vec[])[] = []): Ref {
+  if (holes.length === 0) return c.s.add('IFCARBITRARYCLOSEDPROFILEDEF', enumOf('AREA'), NONE, closedPolyline(c, pts))
+  return c.s.add('IFCARBITRARYPROFILEDEFWITHVOIDS', enumOf('AREA'), NONE, closedPolyline(c, pts), list(holes.map((h) => closedPolyline(c, h))))
 }
 
 function boxProfile(c: Ctx, x: number, y: number): Ref {
@@ -118,7 +123,7 @@ function dedupe(pts: Vec[]): Vec[] {
 function spaces(c: Ctx, floor: Floor, storeyPlacement: Ref): Ref[] {
   return deriveRooms(floor).map((r, i) => {
     const at = localPlacement(c, storeyPlacement, [0, 0, 0])
-    const shape = extrusion(c, polygonProfile(c, r.polygon.map(toCad)), roomHeight(floor, r.id))
+    const shape = extrusion(c, polygonProfile(c, r.polygon.map(toCad), r.holes.map((h) => h.map(toCad))), roomHeight(floor, r.id))
     return c.s.add('IFCSPACE', stepString(c.key(`space:${floor.id}:${r.id}`)), NONE, stepString(`Room ${i + 1}`), NONE, NONE, at, shape, NONE, enumOf('ELEMENT'), enumOf('INTERNAL'), NONE)
   })
 }

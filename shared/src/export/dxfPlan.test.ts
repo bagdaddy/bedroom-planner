@@ -84,3 +84,14 @@ describe('DXF plan export', () => {
     expect(es.some((e) => e.type === 'TEXT' && e.codes.get(1)?.[0]?.includes('Antras aukštas'))).toBe(true)
   })
 })
+
+describe('DXF rooms with islands (review)', () => {
+  it('draws the island as a hole of the room around it', () => {
+    const outer = polygonFloor([[0, 0], [6000, 0], [6000, 6000], [0, 6000]])
+    const island = polygonFloor([[2500, 2500], [3500, 2500], [3500, 3500], [2500, 3500]], { prefix: 'i' })
+    const p = projectOf({ ...outer, corners: [...outer.corners, ...island.corners], walls: [...outer.walls, ...island.walls] })
+    const outlines = entities(dxfPlan(p, 'f1')).filter((e) => e.type === 'LWPOLYLINE' && e.layer === DXF_LAYERS.room)
+    // outer room, its hole, and the island room itself
+    expect(outlines).toHaveLength(3)
+  })
+})

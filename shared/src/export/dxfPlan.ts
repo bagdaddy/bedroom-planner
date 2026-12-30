@@ -83,8 +83,9 @@ function openings(d: Draw, f: WallFaces, wall: Wall) {
 
 function rooms(d: Draw, floor: Floor) {
   deriveRooms(floor).forEach((r, i) => {
-    const pts = r.polygon.map(toCad)
-    d.w.addLWPolyline(pts.map((p) => ({ point: { x: p.x, y: p.y } })), { flags: 1, layerName: DXF_LAYERS.room })
+    for (const loop of [r.polygon, ...r.holes]) {
+      d.w.addLWPolyline(loop.map(toCad).map((p) => ({ point: { x: p.x, y: p.y } })), { flags: 1, layerName: DXF_LAYERS.room })
+    }
     const c = toCad({ x: r.polygon.reduce((s, p) => s + p.x, 0) / r.polygon.length, y: r.polygon.reduce((s, p) => s + p.y, 0) / r.polygon.length })
     d.w.addText(point3d(c.x, c.y, 0), TEXT_MM, `Room ${i + 1}  ${(r.netArea / 1e6).toFixed(2)} m²`, { layerName: DXF_LAYERS.text })
   })

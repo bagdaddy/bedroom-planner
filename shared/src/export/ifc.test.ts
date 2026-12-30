@@ -52,8 +52,13 @@ describe('IFC export', () => {
     const inStorey = (s: StepEntity) => related(es, 'IFCRELCONTAINEDINSPATIALSTRUCTURE', s.id, 5, 4).filter((r) => es.get(r)!.type === 'IFCWALL')
     expect(inStorey(ground!)).toHaveLength(4)
     expect(inStorey(upper!)).toHaveLength(4)
-    const depths = ofType(es, 'IFCEXTRUDEDAREASOLID').map((x) => Number(args(x)[3]))
-    expect(depths.filter((d) => d === 2700).length).toBeGreaterThanOrEqual(8)
+    // each wall's body: wall -> product shape -> shape representation -> extruded solid depth
+    const depthOf = (wall: StepEntity) => {
+      const shape = es.get(args(wall)[6]!)!
+      const rep = es.get(refsIn(args(shape)[2]!)[0]!)!
+      return Number(args(es.get(refsIn(args(rep)[3]!)[0]!)!)[3])
+    }
+    expect(ofType(es, 'IFCWALL').map(depthOf)).toEqual(Array(8).fill(2700))
   })
 
   it('cuts each opening from its wall and fills it with its door or window', () => {
@@ -91,5 +96,16 @@ describe('IFC export', () => {
     expect(text()).toBe(text())
     const ids = ofType(stepEntities(text()), 'IFCWALL').map((w) => args(w)[0])
     expect(new Set(ids).size).toBe(8)
+  })
+})
+
+describe('IFC rooms with islands (review)', () => {
+  it('a room around an island is a space with a void, so spaces do not overlap', () => {
+    const outer = polygonFloor([[0, 0], [6000, 0], [6000, 6000], [0, 6000]])
+    const island = polygonFloor([[2500, 2500], [3500, 2500], [3500, 3500], [2500, 3500]], { prefix: 'i' })
+    const p = projectOf({ ...outer, corners: [...outer.corners, ...island.corners], walls: [...outer.walls, ...island.walls] })
+    const es = stepEntities(ifcFile(p, { timestamp: STAMP }))
+    expect(ofType(es, 'IFCSPACE')).toHaveLength(2)
+    expect(ofType(es, 'IFCARBITRARYPROFILEDEFWITHVOIDS')).toHaveLength(1)
   })
 })
