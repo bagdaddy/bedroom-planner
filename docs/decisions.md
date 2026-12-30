@@ -40,3 +40,7 @@ Decisions made while building, beyond those in section 11 of the brief. One line
   Why: commands stay deterministic and replayable, and `shared/` needs no random or crypto API.
 - **Splitting a wall keeps the original id on the first half.** A measured length becomes sketch on both halves, and openings move to the half they sit in.
   Why: stable wall ids. The halves' lengths are not individually measured.
+- **A room id is a hash of its set of boundary wall ids** (`r-<fnv1a>`).
+  Why: rooms are derived, but `roomHeights` must key on something stable. Moving corners keeps the id. Splitting or adding a boundary wall changes it, so a command that does that must carry any height override across (W2-2).
+- **Rooms report both a centreline `area` and a `netArea`** between inner wall faces. Nested rooms are holes in the smallest room around them, and dangling walls are ignored.
+  Why: kadastro tables list net floor area, which the W4-6 cross-check compares against.
