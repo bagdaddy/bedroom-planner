@@ -7,6 +7,7 @@ import { newId } from './editor/ids'
 import { SAVE_LABELS, usePersistence } from './storage/usePersistence'
 import { FloorBar } from './floors/FloorBar'
 import { ModelScreen } from './model3d/ModelScreen'
+import { ExportButtons } from './model3d/ExportButtons'
 
 export function blankProject(id = 'p-local'): Project {
   return {
@@ -47,7 +48,7 @@ export function App() {
     <div className="app">
       <Header store={store} step={step} onStep={setStep} locked={verified ? [] : ['model']} saveStatus={SAVE_LABELS[saveStatus]} />
       {step === 'model' && verified
-        ? <ModelScreen project={project} verified={verified} />
+        ? <ModelScreen project={project} verified={verified} exports={<ExportButtons project={project} />} />
         : (
           <>
             <FloorBar project={project} floorId={floorId} onFloor={setFloorId} dispatch={dispatch} />

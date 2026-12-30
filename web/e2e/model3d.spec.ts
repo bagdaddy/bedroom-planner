@@ -1,5 +1,6 @@
 // W2-3 done when: the verified plan shows in 3D, walls at their heights with doors and windows cut,
 // and an edit shows up in 3D straight away.
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { drawChain, tapMm } from './helpers'
 
@@ -28,6 +29,17 @@ test('a verified plan with a door shows in 3D, and a new height shows straight a
   await expect(canvas).toBeVisible()
   await expect.poll(async () => (await canvas.boundingBox())?.width ?? 0).toBeGreaterThan(400)
   await expect.poll(async () => (await canvas.boundingBox())?.height ?? 0).toBeGreaterThan(400)
+
+  // W2-4 / W2-5: the exports download, in millimetres
+  const [ifc] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download IFC (Revit)' }).click()])
+  expect(ifc.suggestedFilename()).toBe('new-plan.ifc')
+  const ifcText = readFileSync(await ifc.path(), 'utf8')
+  expect(ifcText).toContain("FILE_SCHEMA(('IFC4'));")
+  expect(ifcText.match(/=IFCWALL\(/g)).toHaveLength(4)
+  expect(ifcText.match(/=IFCDOOR\(/g)).toHaveLength(1)
+  const [dxf] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download DXF plan: Floor 1/ }).click()])
+  expect(dxf.suggestedFilename()).toBe('new-plan-floor-1.dxf')
+  expect(readFileSync(await dxf.path(), 'utf8')).toMatch(/\$INSUNITS\s+70\s+4/)
 
   // a room height set in Draw shows in 3D
   await steps.getByRole('button', { name: 'Draw' }).click()
