@@ -70,3 +70,7 @@ Decisions made while building, beyond those in section 11 of the brief. One line
 - **The cause search is capped by strain:** the top 4 typed values and top 5 snapped corners, at most 16 re-solves.
   - Why: the brief needs solves to fit in the UI, and every candidate costs a full re-solve.
   - Open: a 60-wall, partly typed floor still takes about 125 ms on a desktop. If real plans get that big, run the cause search after the first answer is shown, or in a worker.
+- **W1-8 saves the project in IndexedDB (raw API, no wrapper library),** 300 ms after each change, and flushes when the page is hidden. Nothing is saved until the start-up load has finished. A stored project is checked with `validateProject` before use.
+  - Why: the brief says to save on the device first, and a blank start must never overwrite a saved plan. Stored data is input, so it is validated like any other input.
+- **Each new blank plan gets a fresh id.**
+  - Why: if the last plan can't be read (damaged), it stays stored under its own id and is not overwritten by the new one.

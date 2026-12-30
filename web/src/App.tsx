@@ -3,10 +3,12 @@ import { isVerified, type Project } from '@designi/shared'
 import { createProjectStore, useProject } from './store/projectStore'
 import { Editor } from './editor/Editor'
 import { Header, type Step } from './ui/Header'
+import { newId } from './editor/ids'
+import { SAVE_LABELS, usePersistence } from './storage/usePersistence'
 
-export function blankProject(): Project {
+export function blankProject(id = 'p-local'): Project {
   return {
-    id: 'p-local',
+    id,
     name: 'New plan',
     startedFrom: 'sketch',
     floors: [
@@ -28,14 +30,16 @@ export function blankProject(): Project {
 }
 
 export function App() {
-  const [store] = useState(() => createProjectStore(blankProject()))
+  // a fresh id per new plan: a damaged saved plan is never overwritten
+  const [store] = useState(() => createProjectStore(blankProject(newId('p'))))
+  const saveStatus = usePersistence(store)
   const [floorId] = useState('f-1')
   const [step, setStep] = useState<Step>('draw')
   const floor = useProject(store, (s) => s.history.present.floors.find((f) => f.id === floorId))
   const verified = useMemo(() => (floor ? isVerified(floor) : false), [floor])
   return (
     <div className="app">
-      <Header store={store} step={step} onStep={setStep} locked={verified ? [] : ['model']} />
+      <Header store={store} step={step} onStep={setStep} locked={verified ? [] : ['model']} saveStatus={SAVE_LABELS[saveStatus]} />
       {step === 'model' && verified
         ? <ModelPlaceholder />
         : <Editor store={store} floorId={floorId} mode={step === 'measure' ? 'measure' : 'draw'} onExport={() => setStep('model')} />}
