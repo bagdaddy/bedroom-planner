@@ -14,9 +14,9 @@ The fixed test plans and their exports live in `fixtures/exports/`, one folder p
 
 | Folder | What it tests | Files |
 |---|---|---|
-| `one-room/` | One 4.0 × 3.0 m room with one door and one window: the simplest case | `one-room.ifc`, `one-room-ground-floor.dxf` |
-| `two-floors/` | Two storeys, 250 mm outer walls, a 100 mm inner wall (T junctions), a 3.1 m room on the upper floor, Lithuanian names, an apostrophe in the project name | `two-floors.ifc`, `two-floors-pirmas-aukstas.dxf`, `two-floors-antras-aukstas.dxf` |
-| `angled/` | A 135° corner and a diagonal wall with a window | `angled.ifc`, `angled-ground-floor.dxf` |
+| `one-room/` | One 4.0 × 3.0 m room with one door and one window: the simplest case | `one-room.ifc`, `one-room-ground-floor.dxf`, `one-room-3d.dxf` |
+| `two-floors/` | Two storeys, 250 mm outer walls, a 100 mm inner wall (T junctions), a 3.1 m room on the upper floor, Lithuanian names, an apostrophe in the project name | `two-floors.ifc`, `two-floors-pirmas-aukstas.dxf`, `two-floors-antras-aukstas.dxf`, `two-floors-3d.dxf` |
+| `angled/` | A 135° corner and a diagonal wall with a window | `angled.ifc`, `angled-ground-floor.dxf`, `angled-3d.dxf` |
 
 Each folder also holds:
 - `expected.json`: every number below, per wall.
@@ -70,6 +70,18 @@ Open each `.dxf`.
 7. **Text.**
    - The title reads *Namas 'Žvėrynas': Pirmas aukštas* (and *Antras aukštas* in the other file), with Lithuanian letters intact.
    - Each room is labelled with its area: *Room 1 11.31 m²* in `one-room`. That is the floor area inside the wall faces, not the 12.00 m² between centrelines.
+
+## AutoCAD 3D (about 5 minutes, W3-4)
+
+Open `two-floors-3d.dxf`.
+
+1. **Opens without errors.** `AUDIT` reports 0 errors.
+2. **3D at true scale.**
+   - Switch to a 3D view (`-VIEW` → SWISO) with the Realistic visual style.
+   - Two stacked floors of walls. Ground walls run from z 0 to 2700, upper walls from 2900 to 6000.
+   - `DIST` between the two outer front corners at the top of the ground walls: 8250. That is 8000 between centres plus half of each 250 mm corner wall. The front is two walls, split at the inner wall, so measure corner to corner, not along one edge.
+3. **Openings.** Doors and windows are holes with a thin panel inside, on their own layers.
+4. **Layers.** F1-A-WALL, F1-A-DOOR, F1-A-GLAZ and F2-A-WALL, F2-A-GLAZ. Turning off F2-A-WALL hides the upper floor's walls only.
 
 ## Record
 

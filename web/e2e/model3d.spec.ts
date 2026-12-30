@@ -40,6 +40,9 @@ test('a verified plan with a door shows in 3D, and a new height shows straight a
   const [dxf] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download DXF plan: Floor 1/ }).click()])
   expect(dxf.suggestedFilename()).toBe('new-plan-floor-1.dxf')
   expect(readFileSync(await dxf.path(), 'utf8')).toMatch(/\$INSUNITS\s+70\s+4/)
+  const [dxf3d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download DXF 3D (all floors)' }).click()])
+  expect(dxf3d.suggestedFilename()).toBe('new-plan-3d.dxf')
+  expect(readFileSync(await dxf3d.path(), 'utf8')).toContain('F1-A-WALL')
 
   // a room height set in Draw shows in 3D
   await steps.getByRole('button', { name: 'Draw' }).click()

@@ -1,6 +1,6 @@
 // Export of a verified plan: one IFC for the whole building, one 2D DXF plan per floor.
 import { useState } from 'react'
-import { dxfPlan, fileStem, ifcFile, type Project } from '@designi/shared'
+import { dxf3d, dxfPlan, fileStem, ifcFile, type Project } from '@designi/shared'
 import { download } from './download'
 
 export function ExportButtons({ project }: { project: Project }) {
@@ -24,6 +24,9 @@ export function ExportButtons({ project }: { project: Project }) {
           Download DXF plan: {f.name}
         </button>
       ))}
+      <button type="button" className="btn-secondary" onClick={() => save(`${fileStem(project.name)}-3d.dxf`, () => dxf3d(project))}>
+        Download DXF 3D (all floors)
+      </button>
       <p className="muted small">Millimetres. In AutoCAD, measure walls on the A-WALL-CNTR layer: centrelines equal the measured lengths.</p>
       {error && <p role="alert" className="notice notice-warn">{error}</p>}
     </div>
