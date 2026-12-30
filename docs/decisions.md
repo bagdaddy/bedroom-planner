@@ -124,3 +124,5 @@ Decisions made while building, beyond those in section 11 of the brief. One line
   - Why: this is what Revit needs to put walls on levels and have doors cut walls. Revit cuts the walls, so the app still uses no boolean geometry.
 - **Fixed export test plans** (`shared/src/test-fixtures/exportPlans.ts`) and their files are committed in `fixtures/exports/`. Verify fails when the files are stale. `docs/export-checklist.md` is the hand check in Revit and AutoCAD.
 - **CI installs `uv`** for the export check. verify.sh stops if `uv` is missing rather than skipping the check.
+- **A furniture wall must be typed or laser-measured** (I4-3). An unconfirmed furniture wall is handled like a doubted value: it is asked first, and it counts as unsure until confirmed, even when the solver already pins its length. Skipping it keeps export locked. You mark a furniture wall while drawing, with the selected wall's checkbox.
+  - Why: the brief says a plan is verified only when every furniture wall is confirmed. Furniture is built to these walls, so inference is not enough.

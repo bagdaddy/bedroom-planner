@@ -129,3 +129,7 @@
 
 /* 3D view (W2-3) */
 .model-3d { position: absolute; inset: 0; touch-action: none; }
+
+/* Furniture wall (I4-3) */
+.check-row { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; cursor: pointer; font-size: 14px; }
+.check-row input { width: 22px; height: 22px; margin-top: 1px; accent-color: var(--primary); }

@@ -46,6 +46,16 @@ export function SelectionPanel({ project, floor, selectedId, onDelete, onFloorDe
             </div>
             {selected.kind === 'opening' && <OpeningFields opening={selected.opening} wall={selected.wall} dispatch={dispatch} />}
             {selected.kind === 'room' && <RoomFields floor={floor} room={selected.room} dispatch={dispatch} />}
+            {selected.kind === 'wall' && (
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={selected.wall.carriesFurniture}
+                  onChange={(e) => dispatch({ type: 'setCarriesFurniture', wallId: selected.wall.id, value: e.target.checked })}
+                />
+                <span>Furniture goes against this wall. It must be measured, not inferred.</span>
+              </label>
+            )}
             {selected.kind === 'corner' && (
               <button type="button" className="btn-secondary" onClick={() => dispatch({ type: 'setReferencePoint', floorId: floor.id, x: selected.corner.x, y: selected.corner.y })}>
                 Use as reference point
