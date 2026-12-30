@@ -64,6 +64,11 @@ test('two opposite walls that disagree are explained, and one tap fixes it', asy
   await tapMm(page, testInfo, 2000, 0)
   await lengthField(page).fill('4000')
   await page.getByRole('button', { name: 'Confirm' }).click()
+  // with the right wall measured too the plan is verified; then the bottom wall comes in 100 mm off
+  await tapMm(page, testInfo, 4000, 1500)
+  await lengthField(page).fill('3000')
+  await page.getByRole('button', { name: 'Confirm' }).click()
+  await expect(page.getByTestId('verified')).toBeVisible()
   await tapMm(page, testInfo, 2000, 3000)
   await lengthField(page).fill('4100')
   await page.getByRole('button', { name: 'Confirm' }).click()
@@ -78,12 +83,22 @@ test('two opposite walls that disagree are explained, and one tap fixes it', asy
   await expect(fix).toBeVisible()
   await fix.click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.locator('[data-wall-id][data-state="confirmed"]')).toHaveCount(1)
-  await expect(page.locator('[data-wall-id][data-state="asking"]')).toHaveCount(1)
-  // wall 1 is asked again straight away
+  await expect(page.locator('[data-wall-id][data-state="confirmed"]')).toHaveCount(2)
+  // wall 1 is asked again straight away, and the plan is not verified until it is measured
   await expect(page.getByRole('heading', { name: 'Measure wall 1' })).toBeVisible()
   await expect(page.locator('[data-wall-id]').first()).toHaveAttribute('data-state', 'asking')
   await expect(page.getByTestId('verified')).toHaveCount(0)
+  await expect(exportStep(page)).toBeDisabled()
+  // skipping it does not verify either
+  await page.getByRole('button', { name: 'Skip' }).click()
+  await expect(page.getByTestId('verified')).toHaveCount(0)
+  await expect(exportStep(page)).toBeDisabled()
+  // measuring it does
+  await tapMm(page, testInfo, 2000, 0)
+  await lengthField(page).fill('4100')
+  await page.getByRole('button', { name: 'Confirm' }).click()
+  await expect(page.getByTestId('verified')).toBeVisible()
+  await expect(exportStep(page)).toBeEnabled()
 })
 
 test('Backspace while measuring never deletes the wall selected while drawing', async ({ page }, testInfo) => {

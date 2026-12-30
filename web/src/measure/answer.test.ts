@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyCommand, solveFloor, type Floor, type Project } from '@designi/shared'
+import { applyCommand, isVerified, measurePlan, solveFloor, type Floor, type Project } from '@designi/shared'
 import { answerCommands, fixFor, previewAnswer } from './answer'
 
 function rect(): Project {
@@ -7,7 +7,7 @@ function rect(): Project {
   const c = (id: string, x: number, y: number) => ({ id, x, y, angle: d(90) })
   const w = (id: string, from: string, to: string, len: number) => ({ id, from, to, length: d(len), thickness: d(100), carriesFurniture: false, openings: [] })
   const floor: Floor = {
-    id: 'f1', name: 'F', elevation: 0, wallHeight: 2700, slabThickness: 200, referencePoint: { x: 0, y: 0 }, roomHeights: {}, measurements: [], anchorCornerIds: [],
+    id: 'f1', name: 'F', elevation: 0, wallHeight: 2700, slabThickness: 200, referencePoint: { x: 0, y: 0 }, roomHeights: {}, measurements: [], anchorCornerIds: [], recheck: [],
     corners: [c('c1', 0, 0), c('c2', 4000, 0), c('c3', 4000, 3000), c('c4', 0, 3000)],
     walls: [w('w1', 'c1', 'c2', 4000), w('w2', 'c2', 'c3', 3000), w('w3', 'c3', 'c4', 4000), w('w4', 'c4', 'c1', 3000)],
   }
@@ -72,20 +72,27 @@ describe('measuring answers', () => {
     expect(fixed.floors[0]!.walls.find((w) => w.id === 'w3')!.length).toMatchObject({ value: 4100, confirmed: true })
   })
 
-  it('"measure it again" asks for the doubted wall next (the solver alone would just infer it)', () => {
-    const p = run(rect(), answerCommands('f1', { kind: 'wall', wallId: 'w1', suggested: 4000 }, 4000, 'm-1'))
+  it('"measure it again" marks the wall doubted: asked first, and the plan stays unverified until it is measured', () => {
+    let p = run(rect(), answerCommands('f1', { kind: 'wall', wallId: 'w1', suggested: 4000 }, 4000, 'm-1'))
+    p = run(p, answerCommands('f1', { kind: 'wall', wallId: 'w2', suggested: 3000 }, 3000, 'm-1'))
     const q = { kind: 'wall' as const, wallId: 'w3', suggested: 4000 }
-    const r = previewAnswer(p, 'f1', q, 4100, 'm-1')
+    const r = previewAnswer(p, 'f1', q, 4400, 'm-1')
     if (r.kind !== 'contradiction') throw new Error('expected contradiction')
-    const fix = fixFor(p.floors[0]!, q, 4100, 'm-1', r.contradiction.causes.find((c) => c.kind === 'typo' && c.id === 'w1')!)
-    expect(fix).toMatchObject({ kind: 'apply', next: { kind: 'wall', wallId: 'w1' } })
+    const fix = fixFor(p.floors[0]!, q, 4400, 'm-1', r.contradiction.causes.find((c) => c.kind === 'typo' && c.id === 'w1')!)
+    if (fix.kind !== 'apply') throw new Error('expected commands')
+    const f = run(p, fix.commands).floors[0]!
+    // the solver can infer w1 from w3 and the square corners, but the user doubted it
+    expect(isVerified(f)).toBe(false)
+    expect(measurePlan(f).questions[0]).toMatchObject({ kind: 'wall', wallId: 'w1' })
   })
 
-  it('a doubted earlier diagonal is asked again too', () => {
+  it('a doubted earlier diagonal is removed and asked again', () => {
     const p = run(rect(), answerCommands('f1', { kind: 'diagonal', a: 'c1', b: 'c3', suggested: 5000 }, 5000, 'm-old'))
     const fix = fixFor(p.floors[0]!, { kind: 'wall', wallId: 'w1', suggested: 4000 }, 4000, 'm-new', { kind: 'typo', target: 'measurement', id: 'm-old', impliedValue: 5100 })
-    expect(fix).toMatchObject({ kind: 'apply', next: { kind: 'diagonal', a: 'c1', b: 'c3' } })
-    expect(p.floors[0]!.measurements).toHaveLength(1)
+    if (fix.kind !== 'apply') throw new Error('expected commands')
+    const f = run(p, fix.commands).floors[0]!
+    expect(f.measurements).toEqual([])
+    expect(measurePlan(f).questions[0]).toMatchObject({ kind: 'diagonal', a: 'c1', b: 'c3' })
   })
 
   /** w1 = 4000 and w2 = 3000 typed, then the diagonal c1~c3 answered 5400 (should be 5000). */

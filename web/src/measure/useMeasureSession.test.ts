@@ -10,7 +10,7 @@ function scannedRoom(): Project {
   const c = (id: string, x: number, y: number) => ({ id, x, y, angle: d(90) })
   const w = (id: string, from: string, to: string, len: number, furniture = false) => ({ id, from, to, length: d(len), thickness: d(100), carriesFurniture: furniture, openings: [] })
   const floor: Floor = {
-    id: 'f1', name: 'F', elevation: 0, wallHeight: 2700, slabThickness: 200, referencePoint: { x: 0, y: 0 }, roomHeights: {}, measurements: [], anchorCornerIds: [],
+    id: 'f1', name: 'F', elevation: 0, wallHeight: 2700, slabThickness: 200, referencePoint: { x: 0, y: 0 }, roomHeights: {}, measurements: [], anchorCornerIds: [], recheck: [],
     corners: [c('c1', 0, 0), c('c2', 4000, 0), c('c3', 4000, 3000), c('c4', 0, 3000)],
     walls: [w('w1', 'c1', 'c2', 4000, true), w('w2', 'c2', 'c3', 3000), w('w3', 'c3', 'c4', 4000), w('w4', 'c4', 'c1', 3000)],
   }

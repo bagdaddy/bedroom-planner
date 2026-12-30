@@ -95,10 +95,7 @@ export function useMeasureSession({ project, floor, dispatch, enabled }: Args): 
       setPending(null)
       return
     }
-    if (dispatch({ type: 'batch', label: 'Measure', commands: fix.commands }).ok) {
-      reset()
-      if (fix.next) setOverride(fix.next)
-    }
+    apply(fix.commands, 'Measure')
   }
 
   return {

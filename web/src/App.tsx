@@ -23,7 +23,7 @@ export function blankProject(id = 'p-local'): Project {
         walls: [],
         roomHeights: {},
         measurements: [],
-        anchorCornerIds: [],
+        anchorCornerIds: [], recheck: [],
       },
     ],
   }

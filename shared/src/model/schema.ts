@@ -90,6 +90,11 @@ export const FloorSchema = z.object({
   measurements: z.array(MeasurementSchema).default([]),
   /** Per separate group of walls, the corner it grows away from; set by the solver at its first measurement. */
   anchorCornerIds: z.array(id).default([]),
+  /**
+   * Values the user doubted after a contradiction, to measure again: wall ids, and diagonals as
+   * "a~b" (corner ids sorted). They count as unsure until measured, even if the rest implies them.
+   */
+  recheck: z.array(z.string()).default([]),
 })
 export type Floor = z.infer<typeof FloorSchema>
 

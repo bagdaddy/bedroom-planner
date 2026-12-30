@@ -66,7 +66,7 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
         walls: [],
         roomHeights: {},
         measurements: [],
-        anchorCornerIds: [],
+        anchorCornerIds: [], recheck: [],
       })
       return
     case 'setWallHeight':
@@ -91,6 +91,7 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
       floor.corners = floor.corners.filter((c) => c.id !== cmd.cornerId)
       floor.measurements = floor.measurements.filter((m) => m.a !== cmd.cornerId && m.b !== cmd.cornerId)
       floor.anchorCornerIds = floor.anchorCornerIds.filter((a) => a !== cmd.cornerId)
+      pruneRecheck(floor)
       return
     }
     case 'addWall': {
@@ -114,6 +115,7 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
       const { floor, wall } = wallById(p, cmd.wallId)
       forgetDrawnAngle(floor, new Set([wall.from, wall.to]))
       floor.walls = floor.walls.filter((w) => w.id !== cmd.wallId)
+      pruneRecheck(floor)
       return
     }
     case 'splitWall':
@@ -123,11 +125,13 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
       const old = wall.length.value
       wall.length = dim(cmd.value, cmd.source)
       wall.openings = wall.openings.map((o) => followWall(o, old, cmd.value))
+      floorOfWall(p, cmd.wallId).recheck = floorOfWall(p, cmd.wallId).recheck.filter((k) => k !== cmd.wallId)
       return
     }
     case 'clearLength': {
-      const { wall } = wallById(p, cmd.wallId)
+      const { floor, wall } = wallById(p, cmd.wallId)
       wall.length = dim(wall.length.value, 'sketch')
+      if (!floor.recheck.includes(wall.id)) floor.recheck.push(wall.id)
       return
     }
     case 'setThickness':
@@ -153,12 +157,21 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
       return
     case 'addMeasurement': {
       const { value, source, ...rest } = cmd.measurement
-      floorById(p, cmd.floorId).measurements.push({ ...rest, value: dim(value, source) })
+      const floor = floorById(p, cmd.floorId)
+      floor.measurements.push({ ...rest, value: dim(value, source) })
+      floor.recheck = floor.recheck.filter((k) => k !== diagonalKey(rest.a, rest.b))
       return
     }
     case 'setMeasurement':
       measurementById(p, cmd.measurementId).measurement.value = dim(cmd.value, cmd.source)
       return
+    case 'doubtMeasurement': {
+      const { floor, measurement } = measurementById(p, cmd.measurementId)
+      floor.measurements = floor.measurements.filter((m) => m.id !== cmd.measurementId)
+      const key = diagonalKey(measurement.a, measurement.b)
+      if (!floor.recheck.includes(key)) floor.recheck.push(key)
+      return
+    }
     case 'deleteMeasurement': {
       const { floor } = measurementById(p, cmd.measurementId)
       floor.measurements = floor.measurements.filter((m) => m.id !== cmd.measurementId)
@@ -257,4 +270,20 @@ function splitWall(p: Project, cmd: Extract<Command, { type: 'splitWall' }>): vo
     carriesFurniture: wall.carriesFurniture,
     openings: secondOpenings,
   })
+}
+
+/** The recheck key of a diagonal between two corners. */
+export function diagonalKey(a: string, b: string): string {
+  return [a, b].sort().join('~')
+}
+
+/** Drop doubts about walls or corners that no longer exist. */
+function pruneRecheck(floor: Floor): void {
+  const walls = new Set(floor.walls.map((w) => w.id))
+  const corners = new Set(floor.corners.map((c) => c.id))
+  floor.recheck = floor.recheck.filter((k) => (k.includes('~') ? k.split('~').every((c) => corners.has(c)) : walls.has(k)))
+}
+
+function floorOfWall(p: Project, wallId: string): Floor {
+  return wallById(p, wallId).floor
 }

@@ -4,7 +4,7 @@ import { causeLabel, contradictionText, wallLabel } from './labels'
 
 const d = (value: number) => ({ value, source: 'sketch' as const, confidence: 0, toleranceMm: 1000, confirmed: false })
 const floor: Floor = {
-  id: 'f1', name: 'F', elevation: 0, wallHeight: 2700, slabThickness: 200, referencePoint: { x: 0, y: 0 }, roomHeights: {}, measurements: [], anchorCornerIds: [],
+  id: 'f1', name: 'F', elevation: 0, wallHeight: 2700, slabThickness: 200, referencePoint: { x: 0, y: 0 }, roomHeights: {}, measurements: [], anchorCornerIds: [], recheck: [],
   corners: ['c1', 'c2', 'c3'].map((id, i) => ({ id, x: i * 1000, y: 0, angle: d(90) })),
   walls: [
     { id: 'w-8fdec1b7', from: 'c1', to: 'c2', length: d(1000), thickness: d(100), carriesFurniture: false, openings: [] },

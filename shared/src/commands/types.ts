@@ -28,6 +28,8 @@ export type Command =
   | { type: 'addMeasurement'; floorId: string; measurement: { id: string; a: string; b: string; value: number; source: Measured } }
   | { type: 'setMeasurement'; measurementId: string; value: number; source: Measured }
   | { type: 'deleteMeasurement'; measurementId: string }
+  /** The measurement is doubted: remove it and ask for that diagonal again. */
+  | { type: 'doubtMeasurement'; measurementId: string }
   | { type: 'setAnchor'; floorId: string; cornerId: string | null }
   | { type: 'snapOff'; cornerId: string }
   | { type: 'snapOn'; cornerId: string }
@@ -60,6 +62,7 @@ const LABELS: Readonly<Record<CommandType, string>> = {
   addMeasurement: 'Add measurement',
   setMeasurement: 'Set measurement',
   deleteMeasurement: 'Delete measurement',
+  doubtMeasurement: 'Measure again',
   setAnchor: 'Set anchor',
   snapOff: 'Keep drawn angle',
   snapOn: 'Snap angle',

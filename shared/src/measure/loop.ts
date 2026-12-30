@@ -141,6 +141,14 @@ export function measurePlan(floor: Floor, skipped: ReadonlySet<string> = new Set
   ]
   let st = stateOf(base.covariance, grads)
   const start = scoreVariances(items, (i) => st.variance[i]!, 0)
+  const doubts = doubted(floor)
+  // doubted values come first, whatever the rest implies; skipping them leaves them unsure
+  const asked = doubts.filter((k) => !skipped.has(k)).flatMap((k): Question[] => {
+    const w = floor.walls.find((x) => x.id === k)
+    if (w) return [{ kind: 'wall', wallId: w.id, suggested: Math.round(w.length.value) }]
+    const [a, b] = k.split('~') as [string, string]
+    return [{ kind: 'diagonal', a, b, suggested: Math.round(distance(floor, a, b)) }]
+  })
   const chosen: typeof pool = []
   let current: Score = start
   while (current.unsure > 0) {
@@ -157,7 +165,21 @@ export function measurePlan(floor: Floor, skipped: ReadonlySet<string> = new Set
     st = stateOf(covarianceAfter(floor, chosen.map((c) => c.cand), base), grads)
     current = scoreVariances(items, (i) => st.variance[i]!, diagonals + ('wallId' in best.entry.cand ? 0 : 1))
   }
-  return { questions: chosen.map((c) => c.question), unsure: start.keys }
+  const isAsked = (q: Question) => asked.some((x) => questionKeyOf(x) === questionKeyOf(q))
+  return {
+    questions: [...asked, ...chosen.map((c) => c.question).filter((q) => !isAsked(q))],
+    unsure: [...new Set([...doubts, ...start.keys])],
+  }
+}
+
+function questionKeyOf(q: Question): string {
+  return q.kind === 'wall' ? q.wallId : [q.a, q.b].sort().join('~')
+}
+
+/** The floor's doubted values that still exist (a wall id, or a diagonal between two corners). */
+function doubted(floor: Floor): string[] {
+  const corners = new Set(floor.corners.map((c) => c.id))
+  return floor.recheck.filter((k) => (k.includes('~') ? k.split('~').every((c) => corners.has(c)) : floor.walls.some((w) => w.id === k)))
 }
 
 /** Wall ids and diagonal keys not yet within their target: one uncertainty pass, no planning. */
@@ -166,7 +188,7 @@ export function unsureDimensions(floor: Floor): string[] {
   const base = uncertainty(floor)
   const items = watched(floor)
   const st = stateOf(base.covariance, items.map((it) => distanceGradient(base.problem, floor, it.a, it.b)))
-  return scoreVariances(items, (i) => st.variance[i]!, 0).keys
+  return [...new Set([...doubted(floor), ...scoreVariances(items, (i) => st.variance[i]!, 0).keys])]
 }
 
 /** Verified: there are walls, and none (and no room diagonal) is still unsure. */

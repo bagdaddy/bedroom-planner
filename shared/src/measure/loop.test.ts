@@ -133,3 +133,52 @@ describe('needsConfirmation', () => {
     expect(needsConfirmation({ ...wall, length: dim(4000, 'sketch') }, 4500)).toBe(false)
   })
 })
+
+describe('doubted values (re-review)', () => {
+  const RECT: Pt[] = [[0, 0], [4000, 0], [4000, 3000], [0, 3000]]
+  const typed = (wallId: string, value: number): Command => ({ type: 'setLength', wallId, value, source: 'typed' })
+
+  /** Every wall measured, so the plan is verified; then wall w1 is doubted. */
+  function doubtedRect(): Floor {
+    const f = solved(apply(polygonFloor(RECT), [typed('w1', 4000), typed('w2', 3000), typed('w3', 4000), typed('w4', 3000)]))
+    expect(isVerified(f)).toBe(true)
+    return solved(apply(f, [{ type: 'clearLength', wallId: 'w1' }]))
+  }
+
+  it('a doubted wall keeps the plan unverified, though the solver could infer it', () => {
+    const f = doubtedRect()
+    expect(f.recheck).toEqual(['w1'])
+    expect(isVerified(f)).toBe(false)
+    const plan = measurePlan(f)
+    expect(plan.unsure).toContain('w1')
+    expect(plan.questions[0]).toMatchObject({ kind: 'wall', wallId: 'w1' })
+  })
+
+  it('skipping a doubted wall does not verify the plan', () => {
+    const plan = measurePlan(doubtedRect(), new Set(['w1']))
+    expect(plan.questions).toEqual([])
+    expect(plan.unsure).toContain('w1')
+  })
+
+  it('typing the doubted wall again clears the doubt and verifies', () => {
+    const f = solved(apply(doubtedRect(), [typed('w1', 4000)]))
+    expect(f.recheck).toEqual([])
+    expect(isVerified(f)).toBe(true)
+  })
+
+  it('a doubted diagonal is removed and asked again until it is measured', () => {
+    const f0 = solved(apply(polygonFloor(RECT), [typed('w1', 4000), typed('w2', 3000), { type: 'addMeasurement', floorId: 'f1', measurement: { id: 'm1', a: 'c1', b: 'c3', value: 5000, source: 'typed' } }]))
+    const f = solved(apply(f0, [{ type: 'doubtMeasurement', measurementId: 'm1' }]))
+    expect(f.measurements).toEqual([])
+    expect(f.recheck).toEqual(['c1~c3'])
+    expect(isVerified(f)).toBe(false)
+    expect(measurePlan(f).questions[0]).toMatchObject({ kind: 'diagonal', a: 'c1', b: 'c3' })
+    const again = solved(apply(f, [{ type: 'addMeasurement', floorId: 'f1', measurement: { id: 'm2', a: 'c3', b: 'c1', value: 5000, source: 'typed' } }]))
+    expect(again.recheck).toEqual([])
+  })
+
+  it('deleting a doubted wall drops its doubt', () => {
+    const f = apply(doubtedRect(), [{ type: 'deleteWall', wallId: 'w1' }])
+    expect(f.recheck).toEqual([])
+  })
+})

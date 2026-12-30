@@ -31,8 +31,7 @@ export function previewAnswer(project: Project, floorId: string, q: Question, va
   return s.ok ? { kind: 'ok', floor: s.floor } : { kind: 'contradiction', contradiction: s.contradiction }
 }
 
-/** `next`: the question to ask straight after, when a fix puts a value back to be measured. */
-export type Fix = { kind: 'reenter'; suggested: number } | { kind: 'apply'; commands: Command[]; next?: Question }
+export type Fix = { kind: 'reenter'; suggested: number } | { kind: 'apply'; commands: Command[] }
 
 /** Whether a typo cause points at the answer being typed now. */
 export function isThisAnswer(q: Question, measurementId: string, cause: Cause): boolean {
@@ -44,8 +43,8 @@ export function isThisAnswer(q: Question, measurementId: string, cause: Cause): 
  * How to resolve a contradiction by one cause. Nothing here invents a confirmed value: only the
  * user's own numbers are confirmed.
  * - The answer just typed is the typo: type it again (the value that would fit is suggested).
- * - Another value is the typo: keep the new answer, put that value back, and ask for it next
- *   (left alone, the solver would just infer it from the others and call the plan verified).
+ * - Another value is the typo: keep the new answer and mark that value doubted (Floor.recheck),
+ *   so the plan asks for it first and stays unverified until it is measured again.
  * - Corners are not square: keep the answer, stop snapping them, and solve; the plan then asks
  *   whatever is still unsure.
  */
@@ -54,12 +53,10 @@ export function fixFor(floor: Floor, q: Question, value: number, measurementId: 
   const solve: Command = { type: 'solveFloor', floorId: floor.id }
   if (cause.kind === 'typo') {
     if (isThisAnswer(q, measurementId, cause)) return { kind: 'reenter', suggested: cause.impliedValue }
-    if (cause.target === 'measurement') {
-      const m = floor.measurements.find((x) => x.id === cause.id)
-      const next: Question | undefined = m && { kind: 'diagonal', a: m.a, b: m.b, suggested: cause.impliedValue }
-      return { kind: 'apply', commands: [answer, { type: 'deleteMeasurement', measurementId: cause.id }, solve], ...(next ? { next } : {}) }
-    }
-    return { kind: 'apply', commands: [answer, { type: 'clearLength', wallId: cause.id }, solve], next: { kind: 'wall', wallId: cause.id, suggested: cause.impliedValue } }
+    const doubt: Command = cause.target === 'measurement'
+      ? { type: 'doubtMeasurement', measurementId: cause.id }
+      : { type: 'clearLength', wallId: cause.id }
+    return { kind: 'apply', commands: [answer, doubt, solve] }
   }
   return { kind: 'apply', commands: [answer, ...cause.cornerIds.map((c): Command => ({ type: 'snapOff', cornerId: c })), solve] }
 }
