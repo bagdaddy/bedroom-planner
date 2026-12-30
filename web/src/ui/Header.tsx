@@ -9,9 +9,9 @@ const STEPS: { id: Step; label: string }[] = [
   { id: 'model', label: '3D and export' },
 ]
 
-type Props = { store: StoreApi<ProjectState>; step: Step; onStep?: (s: Step) => void; saveStatus?: string }
+type Props = { store: StoreApi<ProjectState>; step: Step; onStep?: (s: Step) => void; saveStatus?: string; locked?: readonly Step[] }
 
-export function Header({ store, step, onStep, saveStatus = 'Saved on this device' }: Props) {
+export function Header({ store, step, onStep, saveStatus = 'Saved on this device', locked = [] }: Props) {
   const name = useProject(store, (s) => s.history.present.name)
   return (
     <header className="header">
@@ -33,10 +33,12 @@ export function Header({ store, step, onStep, saveStatus = 'Saved on this device
             key={s.id}
             type="button"
             aria-current={s.id === step ? 'step' : undefined}
-            disabled={!onStep && s.id !== step}
+            disabled={(!onStep && s.id !== step) || locked.includes(s.id)}
+            title={locked.includes(s.id) ? 'Unlocks when no wall is still unsure' : undefined}
             onClick={() => onStep?.(s.id)}
           >
             {s.label}
+            {locked.includes(s.id) && <span className="visually-hidden"> (locked until verified)</span>}
           </button>
         ))}
       </nav>

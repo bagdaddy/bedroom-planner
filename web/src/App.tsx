@@ -1,8 +1,8 @@
-import { useState } from 'react'
-import type { Project } from '@designi/shared'
-import { createProjectStore } from './store/projectStore'
+import { useMemo, useState } from 'react'
+import { isVerified, type Project } from '@designi/shared'
+import { createProjectStore, useProject } from './store/projectStore'
 import { Editor } from './editor/Editor'
-import { Header } from './ui/Header'
+import { Header, type Step } from './ui/Header'
 
 export function blankProject(): Project {
   return {
@@ -30,10 +30,27 @@ export function blankProject(): Project {
 export function App() {
   const [store] = useState(() => createProjectStore(blankProject()))
   const [floorId] = useState('f-1')
+  const [step, setStep] = useState<Step>('draw')
+  const floor = useProject(store, (s) => s.history.present.floors.find((f) => f.id === floorId))
+  const verified = useMemo(() => (floor ? isVerified(floor) : false), [floor])
   return (
     <div className="app">
-      <Header store={store} step="draw" />
-      <Editor store={store} floorId={floorId} />
+      <Header store={store} step={step} onStep={setStep} locked={verified ? [] : ['model']} />
+      {step === 'model' && verified
+        ? <ModelPlaceholder />
+        : <Editor store={store} floorId={floorId} mode={step === 'measure' ? 'measure' : 'draw'} onExport={() => setStep('model')} />}
     </div>
+  )
+}
+
+/** Phase 2 brings the 3D view and IFC/DXF export; Phase 1 only unlocks the step. */
+function ModelPlaceholder() {
+  return (
+    <main className="placeholder">
+      <div className="card stack">
+        <h1 className="side-title">The plan is verified</h1>
+        <p className="muted">The 3D view and IFC and DXF export come in the next phase.</p>
+      </div>
+    </main>
   )
 }

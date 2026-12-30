@@ -14,13 +14,19 @@ import { Toolbar, type Tool } from './Toolbar'
 import { SelectionPanel } from './SelectionPanel'
 import { hitTest } from './hit'
 import { deleteCommandFor } from './selection'
+import { useMeasureSession } from '../measure/useMeasureSession'
+import { MeasurePanel } from '../measure/MeasurePanel'
 
 /** Screen px within which a click lands on an existing corner or wall. */
 const SNAP_PX = 22
 
 type Drag = { cornerId: string; x: number; y: number } | null
 
-export function Editor({ store, floorId }: { store: StoreApi<ProjectState>; floorId: string }) {
+export type EditorMode = 'draw' | 'measure'
+
+type EditorProps = { store: StoreApi<ProjectState>; floorId: string; mode?: EditorMode; onExport?: () => void }
+
+export function Editor({ store, floorId, mode = 'draw', onExport = () => {} }: EditorProps) {
   const project = useProject(store, (s) => s.history.present)
   const dispatch = useProject(store, (s) => s.dispatch)
   const undo = useProject(store, (s) => s.undo)
@@ -46,16 +52,26 @@ export function Editor({ store, floorId }: { store: StoreApi<ProjectState>; floo
     return dispatch(cmd).ok
   }, [dispatch])
 
+  const measuring = mode === 'measure'
+  const session = useMeasureSession({ project, floor, dispatch, enabled: measuring })
+  const previewFloor = measuring && session.preview?.kind === 'ok' ? session.preview.floor : null
+
   const shown: Floor = useMemo(() => {
+    if (previewFloor) return previewFloor
     if (!drag) return floor
     return { ...floor, corners: floor.corners.map((c) => (c.id === drag.cornerId ? { ...c, x: drag.x, y: drag.y } : c)) }
-  }, [floor, drag])
+  }, [floor, drag, previewFloor])
 
   const radiusMm = SNAP_PX / view.scale
 
   const gestures = usePointerGestures({
     onTap: (p, target) => {
       const world = toWorld(view, p)
+      if (measuring) {
+        const t = hitTest(floor, world, radiusMm)
+        if (t.kind === 'wall') session.askWall(t.id)
+        return
+      }
       if (tool === 'wall') {
         const click = planWallClick(floor, world, radiusMm, chain, newId)
         if (run(click.commands, 'Draw wall')) setChain(click.ends ? null : click.cornerId)
@@ -76,6 +92,10 @@ export function Editor({ store, floorId }: { store: StoreApi<ProjectState>; floo
     },
     onDragStart: (p, target) => {
       const world = toWorld(view, p)
+      if (measuring) {
+        panning.current = true
+        return false
+      }
       if (tool === 'freehand') {
         setStroke([world])
         return true
@@ -140,6 +160,11 @@ export function Editor({ store, floorId }: { store: StoreApi<ProjectState>; floo
     return () => window.removeEventListener('keydown', onKey)
   }, [undo, redo, deleteSelected])
 
+  const asking = session.question
+  const askingWallId = measuring && asking?.kind === 'wall' ? asking.wallId : null
+  const diagonal = measuring && asking?.kind === 'diagonal'
+    ? [shown.corners.find((c) => c.id === asking.a), shown.corners.find((c) => c.id === asking.b)]
+    : null
   const chainStart = chain ? floor.corners.find((c) => c.id === chain) : undefined
   const rubber = tool === 'wall' && chainStart && hover ? { a: toScreen(view, chainStart), b: toScreen(view, hover) } : null
 
@@ -165,7 +190,12 @@ export function Editor({ store, floorId }: { store: StoreApi<ProjectState>; floo
             setView((v) => zoomAt(v, e.deltaY < 0 ? 1.1 : 1 / 1.1, { x: e.clientX - rect.left, y: e.clientY - rect.top }))
           }}
         >
-          <PlanSvg floor={shown} view={view} selectedId={selectedId} />
+          <PlanSvg floor={shown} view={view} selectedId={measuring ? null : selectedId} showConfidence={measuring} askingWallId={askingWallId} ghost={previewFloor ? floor : null} />
+          {diagonal?.[0] && diagonal[1] && (() => {
+            const a = toScreen(view, diagonal[0])
+            const b = toScreen(view, diagonal[1])
+            return <line data-testid="asking-diagonal" x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--wall-active)" strokeWidth={5} strokeDasharray="10 8" strokeLinecap="round" pointerEvents="none" />
+          })()}
           {stroke && stroke.length > 1 && (
             <polyline
               data-testid="freehand-stroke"
@@ -181,7 +211,7 @@ export function Editor({ store, floorId }: { store: StoreApi<ProjectState>; floo
           {rubber && <line x1={rubber.a.x} y1={rubber.a.y} x2={rubber.b.x} y2={rubber.b.y} stroke="var(--wall-active)" strokeWidth={3} strokeDasharray="6 6" pointerEvents="none" />}
         </svg>
         {lastError && <p role="alert" className="error-toast">{lastError}</p>}
-        <Toolbar
+        {!measuring && <Toolbar
           tool={tool}
           onTool={(t) => {
             setTool(t)
@@ -191,9 +221,11 @@ export function Editor({ store, floorId }: { store: StoreApi<ProjectState>; floo
           onRedo={redo}
           canUndo={canUndo}
           canRedo={canRedo}
-        />
+        />}
       </div>
-      <SelectionPanel project={project} floor={floor} selectedId={selectedId} onDelete={deleteSelected} dispatch={dispatch} />
+      {measuring
+        ? <MeasurePanel s={session} floor={floor} onExport={onExport} />
+        : <SelectionPanel project={project} floor={floor} selectedId={selectedId} onDelete={deleteSelected} dispatch={dispatch} />}
     </div>
   )
 }

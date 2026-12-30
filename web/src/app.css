@@ -96,3 +96,27 @@
 .field-input input { width: 96px; min-height: var(--touch); padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 16px; text-align: right; background: #fff; color: var(--ink); }
 .field-input input:focus-visible { outline: 3px solid var(--wall-active); outline-offset: 1px; }
 .small { font-size: 13px; }
+
+/* Measuring (design: Review artboard) */
+.stack-tight { display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+.grow { flex: 2 1 150px; }
+.progress-head { display: flex; justify-content: space-between; font: 600 13px var(--font-body, Inter), system-ui, sans-serif; color: var(--muted); }
+.progress { display: flex; gap: 4px; }
+.progress span { flex: 1; height: 8px; border-radius: 4px; background: var(--line); }
+.progress span[data-state='done'] { background: var(--ink); }
+.progress span[data-state='now'] { background: var(--wall-active); }
+.field-label { font: 600 13px Inter, system-ui, sans-serif; color: var(--muted); }
+.big-input { display: flex; align-items: baseline; gap: 10px; padding: 6px 18px; border-radius: 16px; background: var(--canvas); box-shadow: inset 0 0 0 2px var(--wall-active); }
+.big-input input { flex: 1; min-width: 0; height: 64px; border: 0; outline: 0; background: transparent; font-size: 38px; letter-spacing: -0.02em; color: var(--ink); }
+.big-input:focus-within { box-shadow: inset 0 0 0 3px var(--wall-active); }
+.notice { margin: 0; padding: 14px 16px; border-radius: 14px; font-size: 13px; line-height: 1.45; }
+.notice-warn { background: #FFF3DC; color: #6B4100; }
+.notice-ok { background: var(--ok-tint); color: var(--primary-dark); }
+.next-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.next-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--canvas); font-size: 15px; }
+.badge { width: 28px; height: 28px; border-radius: 8px; background: var(--room-2); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+.error-text { margin: 0; color: #A33A1F; font-size: 13px; }
+.placeholder { flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.steps button:disabled { opacity: 0.5; cursor: not-allowed; }
