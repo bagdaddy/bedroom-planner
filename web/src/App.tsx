@@ -6,6 +6,7 @@ import { Header, type Step } from './ui/Header'
 import { newId } from './editor/ids'
 import { SAVE_LABELS, usePersistence } from './storage/usePersistence'
 import { FloorBar } from './floors/FloorBar'
+import { ModelScreen } from './model3d/ModelScreen'
 
 export function blankProject(id = 'p-local'): Project {
   return {
@@ -46,7 +47,7 @@ export function App() {
     <div className="app">
       <Header store={store} step={step} onStep={setStep} locked={verified ? [] : ['model']} saveStatus={SAVE_LABELS[saveStatus]} />
       {step === 'model' && verified
-        ? <ModelPlaceholder />
+        ? <ModelScreen project={project} verified={verified} />
         : (
           <>
             <FloorBar project={project} floorId={floorId} onFloor={setFloorId} dispatch={dispatch} />
@@ -54,17 +55,5 @@ export function App() {
           </>
         )}
     </div>
-  )
-}
-
-/** Phase 2 brings the 3D view and IFC/DXF export; Phase 1 only unlocks the step. */
-function ModelPlaceholder() {
-  return (
-    <main className="placeholder">
-      <div className="card stack">
-        <h1 className="side-title">The plan is verified</h1>
-        <p className="muted">The 3D view and IFC and DXF export come in the next phase.</p>
-      </div>
-    </main>
   )
 }

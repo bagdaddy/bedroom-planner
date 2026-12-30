@@ -107,3 +107,7 @@ Decisions made while building, beyond those in section 11 of the brief. One line
 - **When walls change, room-height overrides are carried to the new room ids.** A new room inherits from the smallest old room that contains it.
   - Why: room ids hash their walls, so splitting a room changes its id. Both halves keep the height.
 - **Export needs every floor with walls verified.**
+- **One 3D geometry for the view and the exports.** `shared/model3d` builds each wall as an outline in its own plane with rectangular holes, extruded by its thickness. Walls are extended by half the meeting wall at corners. The 3D view, IFC and DXF all read this.
+  - Why: the brief says no boolean geometry, and the view and the files must agree.
+- **The 3D view loads only when opened** (944 kB, 249 kB gzipped). Vite's chunk-size warning is about that chunk.
+  - Why: the draw and measure screens, which every user opens, stay small.

@@ -37,7 +37,7 @@ test('a rectangle asks for two measurements, then export unlocks', async ({ page
   await expect(page.locator('[data-wall-id][data-state="asking"]')).toHaveCount(0)
   await expect(exportStep(page)).toBeEnabled()
   await page.getByRole('button', { name: 'Go to 3D and export' }).click()
-  await expect(page.getByRole('heading', { name: 'The plan is verified' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '3D and export' })).toBeVisible()
 })
 
 test('an L-shaped room asks for four measurements', async ({ page }, testInfo) => {

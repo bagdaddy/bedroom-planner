@@ -1,0 +1,40 @@
+// W2-3 done when: the verified plan shows in 3D, walls at their heights with doors and windows cut,
+// and an edit shows up in 3D straight away.
+import { expect, test } from '@playwright/test'
+import { drawChain, tapMm } from './helpers'
+
+test('a verified plan with a door shows in 3D, and a new height shows straight away', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Wall', exact: true }).click()
+  await drawChain(page, testInfo, [[0, 0], [4000, 0], [4000, 3000], [0, 3000], [0, 0]])
+  await page.getByRole('button', { name: 'Door', exact: true }).click()
+  await tapMm(page, testInfo, 2000, 0)
+  await expect(page.locator('[data-opening-id]')).toHaveCount(1)
+
+  const steps = page.getByRole('navigation', { name: 'Steps' })
+  await steps.getByRole('button', { name: 'Measure' }).click()
+  await page.getByLabel('Length').fill('4000')
+  await page.getByRole('button', { name: 'Confirm' }).click()
+  await page.getByLabel('Length').fill('3000')
+  await page.getByRole('button', { name: 'Confirm' }).click()
+  await page.getByRole('button', { name: 'Go to 3D and export' }).click()
+
+  const view = page.getByTestId('model-3d')
+  await expect(view).toHaveAttribute('data-walls', '4')
+  await expect(view).toHaveAttribute('data-openings', '1')
+  await expect(view).toHaveAttribute('data-top', '2700')
+  // three.js drew into a canvas of real size
+  const canvas = view.locator('canvas')
+  await expect(canvas).toBeVisible()
+  await expect.poll(async () => (await canvas.boundingBox())?.width ?? 0).toBeGreaterThan(400)
+  await expect.poll(async () => (await canvas.boundingBox())?.height ?? 0).toBeGreaterThan(400)
+
+  // a room height set in Draw shows in 3D
+  await steps.getByRole('button', { name: 'Draw' }).click()
+  await page.getByRole('button', { name: 'Select', exact: true }).click()
+  await tapMm(page, testInfo, 2000, 1500)
+  await page.getByTestId('room-fields').getByLabel('Room height').fill('3100')
+  await page.getByTestId('room-fields').getByLabel('Room height').press('Enter')
+  await steps.getByRole('button', { name: /3D and export/ }).click()
+  await expect(view).toHaveAttribute('data-top', '3100')
+})
