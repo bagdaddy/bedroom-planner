@@ -161,5 +161,5 @@ What changed, and why:
    - Before, corners where three or more walls meet still aimed at their current angle, so the plan crept after `snapOff` or next to a stub wall.
 2. **At a junction, any non-neighbouring pair whose drawn angle snaps is held too.** A stub wall added at a room corner no longer silently drops the room's right angle.
 3. **The cause search tries only the most strained candidates:** the 4 confirmed values and 5 snapped corners with the largest |residual / σ| in the failed fit, and at most 16 re-solves.
-   - On a 40-wall floor a contradiction takes about 30–65 ms (budget: 100 ms, now a test).
-   - A 60-wall floor that is only partly typed takes about 125 ms. This is open, as noted in `decisions.md`.
+   - Each re-solve starts from where the failed fit ended, and LM steps use Cholesky.
+   - On a desktop a contradiction takes about 22–36 ms on a 40-wall floor and 38–74 ms on a 60-wall floor. The budget is 100 ms, now a test; CI runners are about 1.8× slower.

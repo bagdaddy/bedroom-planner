@@ -40,9 +40,11 @@ function positions(p: Problem, x: Float64Array): Map<string, { x: number; y: num
 }
 
 /** One solve with hard terms at their tolerance: small disagreements are shared out, large ones exceed 2σ. */
-function fit(floor: Floor, opts: BuildOptions = {}): Fit {
+function fit(floor: Floor, opts: BuildOptions = {}, start?: Float64Array): Fit {
   const problem = buildProblem(floor, opts)
-  const r = levenbergMarquardt(problem.terms, problem.x0)
+  // a cause-search re-solve differs from the failed fit by one term: start from where that ended
+  const x0 = start && start.length === problem.x0.length ? start : problem.x0
+  const r = levenbergMarquardt(problem.terms, x0)
   return { problem, x: r.x, converged: r.converged, iterations: r.iterations, involved: violations(floor, problem, r.x), cost: r.cost }
 }
 
@@ -173,7 +175,7 @@ function explain(floor: Floor, f: Fit): Contradiction {
   let budget = MAX_CAUSE_SOLVES
   const consistent = (opts: BuildOptions): Fit | null => {
     if (budget-- <= 0) return null
-    const g = fit(floor, opts)
+    const g = fit(floor, opts, f.x)
     return g.converged && g.involved.length === 0 ? g : null
   }
   const causes: Cause[] = []

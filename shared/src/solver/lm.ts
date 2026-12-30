@@ -1,5 +1,5 @@
 // Levenberg–Marquardt over the terms of a Problem, with dense normal equations (floors are small).
-import { Matrix, solve, inverse } from 'ml-matrix'
+import { CholeskyDecomposition, Matrix, solve, inverse } from 'ml-matrix'
 import type { Term } from './terms'
 
 export const MAX_ITERATIONS = 50
@@ -53,7 +53,9 @@ export function levenbergMarquardt(terms: readonly Term[], x0: Float64Array, sig
     for (let attempt = 0; attempt < 12 && !accepted; attempt++) {
       const A = H.clone()
       for (let i = 0; i < n; i++) A.set(i, i, H.get(i, i) * (1 + lambda) + 1e-12)
-      const delta = solve(A, Matrix.columnVector(Array.from(g).map((v) => -v))).to1DArray()
+      const rhs = Matrix.columnVector(Array.from(g).map((v) => -v))
+      // A is symmetric positive definite after damping: Cholesky is cheaper than a general solve
+      const delta = solveSpd(A, rhs).to1DArray()
       const next = Float64Array.from(x, (v, i) => v + delta[i]!)
       const c = cost(terms, next, sigmaOf)
       if (Number.isFinite(c) && c <= current) {
@@ -83,4 +85,15 @@ export function information(terms: readonly Term[], x: Float64Array): Matrix {
 
 export function covariance(terms: readonly Term[], x: Float64Array): Matrix {
   return inverse(information(terms, x))
+}
+
+/**
+ * Solve A·x = b for the damped normal matrix. It is symmetric positive definite in exact
+ * arithmetic; Cholesky needs exact symmetry, so average out rounding first. Falls back to a
+ * general solve if A is not positive definite after all.
+ */
+function solveSpd(A: Matrix, b: Matrix): Matrix {
+  const sym = A.clone().add(A.transpose()).div(2)
+  const chol = new CholeskyDecomposition(sym)
+  return chol.isPositiveDefinite() ? chol.solve(b) : solve(A, b)
 }
