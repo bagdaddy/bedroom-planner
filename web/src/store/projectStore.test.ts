@@ -17,6 +17,7 @@ const empty: Project = {
       corners: [],
       walls: [],
       roomHeights: {},
+      measurements: [],
     },
   ],
 }

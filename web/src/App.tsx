@@ -20,6 +20,7 @@ export function blankProject(): Project {
         corners: [],
         walls: [],
         roomHeights: {},
+        measurements: [],
       },
     ],
   }

@@ -23,6 +23,12 @@ export type Command =
   | { type: 'setOpeningOffset'; openingId: string; value: number; source: Measured; anchorCorner?: string }
   | { type: 'setOpeningWidth'; openingId: string; value: number; source: Measured }
   | { type: 'deleteOpening'; openingId: string }
+  | { type: 'addMeasurement'; floorId: string; measurement: { id: string; a: string; b: string; value: number; source: Measured } }
+  | { type: 'setMeasurement'; measurementId: string; value: number; source: Measured }
+  | { type: 'deleteMeasurement'; measurementId: string }
+  | { type: 'setAnchor'; floorId: string; cornerId: string | null }
+  | { type: 'snapOff'; cornerId: string }
+  | { type: 'snapOn'; cornerId: string }
   | { type: 'batch'; label: string; commands: readonly Command[] }
 
 export type CommandType = Command['type']
@@ -46,6 +52,12 @@ const LABELS: Readonly<Record<CommandType, string>> = {
   setOpeningOffset: 'Set opening position',
   setOpeningWidth: 'Set opening width',
   deleteOpening: 'Delete opening',
+  addMeasurement: 'Add measurement',
+  setMeasurement: 'Set measurement',
+  deleteMeasurement: 'Delete measurement',
+  setAnchor: 'Set anchor',
+  snapOff: 'Keep drawn angle',
+  snapOn: 'Snap angle',
   batch: 'Edit',
 }
 

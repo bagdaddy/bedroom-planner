@@ -18,6 +18,11 @@ export type ValidationRule =
   | 'opening-sill-below-head'
   | 'opening-within-height'
   | 'floor-height-positive'
+  | 'measurement-corner-exists'
+  | 'measurement-distinct-corners'
+  | 'measurement-positive'
+  | 'anchor-exists'
+  | 'angle-typed-two-walls'
 
 export type ValidationIssue = { rule: ValidationRule; path: string; message: string }
 
@@ -71,6 +76,7 @@ function checkIds(project: Project): ValidationIssue[] {
   project.floors.forEach((floor, fi) => {
     visit(floor.id, `floors.${fi}`)
     floor.corners.forEach((c, ci) => visit(c.id, `floors.${fi}.corners.${ci}`))
+    floor.measurements.forEach((m, mi) => visit(m.id, `floors.${fi}.measurements.${mi}`))
     floor.walls.forEach((w, wi) => {
       visit(w.id, `floors.${fi}.walls.${wi}`)
       w.openings.forEach((o, oi) => visit(o.id, `floors.${fi}.walls.${wi}.openings.${oi}`))
@@ -92,6 +98,10 @@ function checkFloor(floor: Floor, path: string): ValidationIssue[] {
   floor.corners.forEach((c, ci) => issues.push(...checkCorner(c.angle, c.snap, `${path}.corners.${ci}`)))
 
   const cornerIds = new Set(floor.corners.map((c) => c.id))
+  issues.push(...checkMeasurements(floor, path, cornerIds), ...checkTypedAngles(floor, path))
+  if (floor.anchorCornerId !== undefined && !cornerIds.has(floor.anchorCornerId)) {
+    issues.push({ rule: 'anchor-exists', path: `${path}.anchorCornerId`, message: `anchor corner "${floor.anchorCornerId}" is not on this floor` })
+  }
   // A room override can raise a wall above the floor default, so openings are checked against the tallest.
   const tallest = Math.max(floor.wallHeight, ...Object.values(floor.roomHeights))
   const pairs = new Map<string, string>()
@@ -107,6 +117,40 @@ function checkFloor(floor: Floor, path: string): ValidationIssue[] {
     }
   })
   return issues
+}
+
+function checkMeasurements(floor: Floor, path: string, cornerIds: ReadonlySet<string>): ValidationIssue[] {
+  const issues: ValidationIssue[] = []
+  floor.measurements.forEach((m, mi) => {
+    const mp = `${path}.measurements.${mi}`
+    issues.push(...checkConfirmed(m.value, `${mp}.value`))
+    for (const end of ['a', 'b'] as const) {
+      if (!cornerIds.has(m[end])) {
+        issues.push({ rule: 'measurement-corner-exists', path: `${mp}.${end}`, message: `measurement ${m.id} points to corner "${m[end]}", which is not on this floor` })
+      }
+    }
+    if (m.a === m.b) {
+      issues.push({ rule: 'measurement-distinct-corners', path: mp, message: `measurement ${m.id} starts and ends at corner ${m.a}` })
+    }
+    if (m.value.value <= 0) {
+      issues.push({ rule: 'measurement-positive', path: `${mp}.value`, message: `measurement ${m.id} must be above 0, got ${m.value.value}` })
+    }
+  })
+  return issues
+}
+
+/** A typed angle is only meaningful between exactly two walls. */
+function checkTypedAngles(floor: Floor, path: string): ValidationIssue[] {
+  const degree = new Map<string, number>()
+  for (const w of floor.walls) {
+    degree.set(w.from, (degree.get(w.from) ?? 0) + 1)
+    degree.set(w.to, (degree.get(w.to) ?? 0) + 1)
+  }
+  return floor.corners.flatMap((c, ci) =>
+    c.angle.confirmed && (degree.get(c.id) ?? 0) !== 2
+      ? [{ rule: 'angle-typed-two-walls' as const, path: `${path}.corners.${ci}.angle`, message: `corner ${c.id} has ${degree.get(c.id) ?? 0} walls; a typed angle needs exactly two` }]
+      : [],
+  )
 }
 
 function checkCorner(angle: Dim, snap: { to: number; drawn: number } | undefined, path: string): ValidationIssue[] {

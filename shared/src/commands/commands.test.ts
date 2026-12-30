@@ -168,3 +168,32 @@ describe('floors and heights', () => {
     expect(p.floors[0]!.roomHeights).toEqual({})
   })
 })
+
+describe('measurements and snaps', () => {
+  it('add, set and delete a diagonal measurement', () => {
+    let p = ok(rectangle(4000, 3000), { type: 'addMeasurement', floorId: 'f1', measurement: { id: 'm1', a: 'c1', b: 'c3', value: 5000, source: 'typed' } })
+    expect(floor(p).measurements[0]).toMatchObject({ id: 'm1', a: 'c1', b: 'c3', value: { value: 5000, confirmed: true } })
+    p = ok(p, { type: 'setMeasurement', measurementId: 'm1', value: 5010, source: 'laser' })
+    expect(floor(p).measurements[0]!.value).toMatchObject({ value: 5010, source: 'laser' })
+    p = ok(p, { type: 'deleteMeasurement', measurementId: 'm1' })
+    expect(floor(p).measurements).toEqual([])
+  })
+
+  it('deleteCorner removes measurements on it and clears the anchor', () => {
+    let p = ok(rectangle(4000, 3000), { type: 'addMeasurement', floorId: 'f1', measurement: { id: 'm1', a: 'c1', b: 'c3', value: 5000, source: 'typed' } })
+    p = ok(p, { type: 'setAnchor', floorId: 'f1', cornerId: 'c1' })
+    p = ok(p, { type: 'deleteCorner', cornerId: 'c1' })
+    expect(floor(p).measurements).toEqual([])
+    expect(floor(p).anchorCornerId).toBeUndefined()
+  })
+
+  it('snapOff sets the flag and clears the snap; snapOn clears the flag', () => {
+    const base = rectangle(4000, 3000)
+    const withSnap = { ...base, floors: [{ ...floor(base), corners: floor(base).corners.map((c, i) => (i === 0 ? { ...c, snap: { to: 90, drawn: 88 } } : c)) }] }
+    let p = ok(withSnap, { type: 'snapOff', cornerId: 'c1' })
+    expect(corner(p, 'c1').snapOff).toBe(true)
+    expect(corner(p, 'c1').snap).toBeUndefined()
+    p = ok(p, { type: 'snapOn', cornerId: 'c1' })
+    expect(corner(p, 'c1').snapOff).toBeUndefined()
+  })
+})

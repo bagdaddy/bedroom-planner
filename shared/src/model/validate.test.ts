@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { validateProject, parseProject, ModelValidationError } from './validate'
 import { door, rectangle } from '../test-fixtures/build'
 import type { Project } from './schema'
+import { dim } from './dim'
 
 /** Deep copy then let the test change it, so fixtures stay untouched. */
 function broken(edit: (p: Project) => void): unknown {
@@ -19,6 +20,21 @@ describe('validateProject', () => {
   it('accepts a valid rectangle', () => {
     const result = validateProject(rectangle(4000, 3000))
     expect(result.ok).toBe(true)
+  })
+
+  it('accepts a diagonal measurement and an anchor', () => {
+    const input = broken((p) => {
+      p.floors[0]!.measurements.push({ id: 'm1', a: 'c1', b: 'c3', value: dim(5000, 'typed') })
+      p.floors[0]!.anchorCornerId = 'c1'
+    })
+    expect(validateProject(input).ok).toBe(true)
+  })
+
+  it('loads an older floor with no measurements list', () => {
+    const input = broken((p) => { delete (p.floors[0] as { measurements?: unknown }).measurements })
+    const r = validateProject(input)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.project.floors[0]!.measurements).toEqual([])
   })
 
   it('accepts a wall with an opening that fits', () => {
@@ -71,6 +87,17 @@ describe('validateProject', () => {
     ['negative slab', (p: Project) => { p.floors[0]!.slabThickness = -1 }, 'shape'],
     ['duplicate floor id', (p: Project) => { p.floors.push({ ...structuredClone(p.floors[0]!), corners: [], walls: [] }) }, 'unique-id'],
     ['snap with a bad target', (p: Project) => { p.floors[0]!.corners[0]!.snap = { to: 60, drawn: 61 } }, 'snap-target'],
+    ['measurement to a missing corner', (p: Project) => { p.floors[0]!.measurements.push({ id: 'm1', a: 'c1', b: 'zz', value: dim(5000, 'typed') }) }, 'measurement-corner-exists'],
+    ['measurement between one corner', (p: Project) => { p.floors[0]!.measurements.push({ id: 'm1', a: 'c1', b: 'c1', value: dim(5000, 'typed') }) }, 'measurement-distinct-corners'],
+    ['measurement with zero value', (p: Project) => { p.floors[0]!.measurements.push({ id: 'm1', a: 'c1', b: 'c3', value: dim(0, 'typed') }) }, 'measurement-positive'],
+    ['measurement id clashing with a wall', (p: Project) => { p.floors[0]!.measurements.push({ id: 'w1', a: 'c1', b: 'c3', value: dim(5000, 'typed') }) }, 'unique-id'],
+    ['anchor on a missing corner', (p: Project) => { p.floors[0]!.anchorCornerId = 'zz' }, 'anchor-exists'],
+    ['typed angle at a three-wall corner', (p: Project) => {
+      const f = p.floors[0]!
+      f.corners.push({ id: 'c9', x: 2000, y: 1500, angle: dim(90, 'sketch') })
+      f.walls.push({ ...structuredClone(f.walls[0]!), id: 'w9', from: 'c1', to: 'c9', openings: [] })
+      f.corners[0]!.angle = dim(90, 'typed')
+    }, 'angle-typed-two-walls'],
   ])('rejects %s', (_name, edit, rule) => {
     expect(rulesOf(broken(edit))).toContain(rule)
   })

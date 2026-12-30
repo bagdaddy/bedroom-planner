@@ -7,7 +7,7 @@ import { validateProject } from '../model/validate'
 import { derivedDim, followWall, startFromWallStart } from '../model/openings'
 import { dist, projectOnSegment } from '../geometry/vec'
 import type { Command } from './types'
-import { CommandError, cornerById, cornerOf, floorById, openingById, wallById } from './lookup'
+import { CommandError, cornerById, cornerOf, floorById, measurementById, openingById, wallById } from './lookup'
 
 export type ApplyResult = { ok: true; project: Project } | { ok: false; error: string }
 
@@ -62,6 +62,7 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
         corners: [],
         walls: [],
         roomHeights: {},
+        measurements: [],
       })
       return
     case 'setWallHeight':
@@ -82,6 +83,8 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
       const { floor } = cornerById(p, cmd.cornerId)
       floor.walls = floor.walls.filter((w) => w.from !== cmd.cornerId && w.to !== cmd.cornerId)
       floor.corners = floor.corners.filter((c) => c.id !== cmd.cornerId)
+      floor.measurements = floor.measurements.filter((m) => m.a !== cmd.cornerId && m.b !== cmd.cornerId)
+      if (floor.anchorCornerId === cmd.cornerId) delete floor.anchorCornerId
       return
     }
     case 'addWall': {
@@ -134,6 +137,34 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
     }
     case 'setOpeningWidth':
       openingById(p, cmd.openingId).opening.width = dim(cmd.value, cmd.source)
+      return
+    case 'addMeasurement': {
+      const { value, source, ...rest } = cmd.measurement
+      floorById(p, cmd.floorId).measurements.push({ ...rest, value: dim(value, source) })
+      return
+    }
+    case 'setMeasurement':
+      measurementById(p, cmd.measurementId).measurement.value = dim(cmd.value, cmd.source)
+      return
+    case 'deleteMeasurement': {
+      const { floor } = measurementById(p, cmd.measurementId)
+      floor.measurements = floor.measurements.filter((m) => m.id !== cmd.measurementId)
+      return
+    }
+    case 'setAnchor': {
+      const floor = floorById(p, cmd.floorId)
+      if (cmd.cornerId === null) delete floor.anchorCornerId
+      else floor.anchorCornerId = cmd.cornerId
+      return
+    }
+    case 'snapOff': {
+      const { corner } = cornerById(p, cmd.cornerId)
+      corner.snapOff = true
+      delete corner.snap
+      return
+    }
+    case 'snapOn':
+      delete cornerById(p, cmd.cornerId).corner.snapOff
       return
     case 'deleteOpening': {
       const { wall } = openingById(p, cmd.openingId)

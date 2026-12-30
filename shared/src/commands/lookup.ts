@@ -1,5 +1,5 @@
 // Find things by id inside a project or an Immer draft of one.
-import type { Corner, Floor, Opening, Project, Wall } from '../model/schema'
+import type { Corner, Floor, Measurement, Opening, Project, Wall } from '../model/schema'
 
 export class CommandError extends Error {
   constructor(message: string) {
@@ -44,4 +44,12 @@ export function cornerOf(floor: Floor, id: string): Corner {
   const c = floor.corners.find((x) => x.id === id)
   if (!c) throw new CommandError(`corner "${id}" not found on floor ${floor.id}`)
   return c
+}
+
+export function measurementById(p: Project, id: string): { floor: Floor; measurement: Measurement } {
+  for (const floor of p.floors) {
+    const measurement = floor.measurements.find((m) => m.id === id)
+    if (measurement) return { floor, measurement }
+  }
+  throw new CommandError(`measurement "${id}" not found`)
 }
