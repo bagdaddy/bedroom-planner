@@ -7,6 +7,7 @@ import { validateProject } from '../model/validate'
 import { derivedDim, followWall, startFromWallStart } from '../model/openings'
 import { dist, projectOnSegment } from '../geometry/vec'
 import type { Command } from './types'
+import { solveFloor } from '../solver/solve'
 import { CommandError, cornerById, cornerOf, floorById, measurementById, openingById, wallById } from './lookup'
 
 export type ApplyResult = { ok: true; project: Project } | { ok: false; error: string }
@@ -81,6 +82,8 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
       return moveCorner(p, cmd.cornerId, cmd.x, cmd.y)
     case 'deleteCorner': {
       const { floor } = cornerById(p, cmd.cornerId)
+      const neighbours = new Set(floor.walls.flatMap((w) => (w.from === cmd.cornerId ? [w.to] : w.to === cmd.cornerId ? [w.from] : [])))
+      forgetDrawnAngle(floor, neighbours)
       floor.walls = floor.walls.filter((w) => w.from !== cmd.cornerId && w.to !== cmd.cornerId)
       floor.corners = floor.corners.filter((c) => c.id !== cmd.cornerId)
       floor.measurements = floor.measurements.filter((m) => m.a !== cmd.cornerId && m.b !== cmd.cornerId)
@@ -92,6 +95,7 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
       const source = cmd.source ?? 'sketch'
       const a = cornerOf(floor, cmd.wall.from)
       const b = cornerOf(floor, cmd.wall.to)
+      forgetDrawnAngle(floor, new Set([cmd.wall.from, cmd.wall.to]))
       floor.walls.push({
         id: cmd.wall.id,
         from: cmd.wall.from,
@@ -104,7 +108,8 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
       return
     }
     case 'deleteWall': {
-      const { floor } = wallById(p, cmd.wallId)
+      const { floor, wall } = wallById(p, cmd.wallId)
+      forgetDrawnAngle(floor, new Set([wall.from, wall.to]))
       floor.walls = floor.walls.filter((w) => w.id !== cmd.wallId)
       return
     }
@@ -166,6 +171,14 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
     case 'snapOn':
       delete cornerById(p, cmd.cornerId).corner.snapOff
       return
+    case 'solveFloor': {
+      const index = p.floors.findIndex((f) => f.id === cmd.floorId)
+      if (index < 0) throw new CommandError(`floor "${cmd.floorId}" not found`)
+      const result = solveFloor(p.floors[index]!)
+      if (!result.ok) throw new CommandError(result.contradiction.message)
+      p.floors[index] = result.floor
+      return
+    }
     case 'deleteOpening': {
       const { wall } = openingById(p, cmd.openingId)
       wall.openings = wall.openings.filter((o) => o.id !== cmd.openingId)
@@ -174,10 +187,26 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
   }
 }
 
+/** The user re-drew these corners: forget the solver's drawn angle and snap there. */
+function forgetDrawnAngle(floor: Floor, ids: ReadonlySet<string>): void {
+  for (const c of floor.corners) {
+    if (!ids.has(c.id)) continue
+    delete c.drawnAngle
+    delete c.snap
+    if (c.angle.confirmed) c.angle = dim(c.angle.value, 'sketch')
+  }
+}
+
 function moveCorner(p: Project, cornerId: string, x: number, y: number): void {
   const { floor, corner } = cornerById(p, cornerId)
   corner.x = x
   corner.y = y
+  const touched = new Set([cornerId])
+  for (const w of floor.walls) {
+    if (w.from === cornerId) touched.add(w.to)
+    if (w.to === cornerId) touched.add(w.from)
+  }
+  forgetDrawnAngle(floor, touched)
   for (const wall of floor.walls) {
     if (wall.from !== cornerId && wall.to !== cornerId) continue
     if (wall.length.confirmed) continue

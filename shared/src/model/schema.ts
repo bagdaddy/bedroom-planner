@@ -31,6 +31,8 @@ export const CornerSchema = z.object({
   snap: z.object({ to: finite, drawn: finite }).optional(),
   /** The user kept the drawn angle: never snap this corner. */
   snapOff: z.literal(true).optional(),
+  /** Two-wall corners: the angle as first drawn (CCW from the lower-id wall to the other), set by the solver. */
+  drawnAngle: finite.optional(),
 })
 export type Corner = z.infer<typeof CornerSchema>
 

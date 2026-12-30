@@ -44,3 +44,18 @@ Decisions made while building, beyond those in section 11 of the brief. One line
   Why: rooms are derived, but `roomHeights` must key on something stable. Moving corners keeps the id. Splitting or adding a boundary wall changes it, so a command that does that must carry any height override across (W2-2).
 - **Rooms report both a centreline `area` and a `netArea`** between inner wall faces. Nested rooms are holes in the smallest room around them, and dangling walls are ignored.
   Why: kadastro tables list net floor area, which the W4-6 cross-check compares against.
+
+## W1-6 solver
+
+- **ml-matrix in `shared/` for linear algebra** (solve, inverse, eigenvalues).
+  - Why: it is small, has no DOM or Node dependencies, and compiles under `lib: ES2022` with no ambient types. Hand-rolling a matrix inverse and a symmetric eigen solver is risk without benefit.
+- **Joint Levenberg–Marquardt over corner positions** (`docs/solver-contract.md`, revision 3).
+  - Why: it lets angles and lengths trade off against each other. A two-step linear solve could not.
+- **The fit runs in two stages.** First every term is weighted at its tolerance, and contradictions are flagged there. Only a consistent plan is then tightened to hard σ.
+  - Why: with fully hard terms, contradicting inputs make the fit ill-posed. Weak sketch priors let the room stretch without bound, so the fit never converged.
+- **Uncertainty weights snapped angles as near-exact (σ 0.005°).** The consistency check uses 0.25°, so a contradiction is an angle more than 0.5° off.
+  - Why: with 0.25° in the uncertainty, a rectangle could never meet ±10 mm with 2 measurements, which the brief requires.
+- **Typo causes are searched over every confirmed value in the affected component**, not only the terms that ended up violated.
+  - Why: the fit may push the conflict into the angles. The user still needs to hear "w1 and w3 cannot both be true".
+- **Merging collinear walls belongs to W1-4** (freehand to straight walls), not to the solver.
+  - Why: the solver keeps wall ids stable. Merging changes topology and is a drawing action.

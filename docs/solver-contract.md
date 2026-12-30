@@ -108,3 +108,24 @@ previewMeasurement(project, floorId, target: { wallId } | { measurementId }, val
   - After w1 is typed, w1 and w3 are at 5 ± 1 % (typed ±5 combined with w3's wide prior), and w2 and w4 are unchanged.
   - The rectangle has 2 free directions, the L-shape 4: the count of eigenvalues of C above (30 mm)².
   - For an L with all walls marked furniture walls, typing 4 independent walls leaves every σ ≤ 10.
+
+## Revision 3 (second review)
+
+1. **One tolerance figure.** A hard length or diagonal may be off by up to 2 × the Dim's tolerance. The invariant test uses the same 2×.
+2. **Drawn angle is stored.** `Corner.drawnAngle?: number` is written at a two-wall corner on its first solve. It holds the angle CCW from the lower-id wall to the other, in (0, 360). The soft term and the snap check aim at `drawnAngle`, not the current angle, so odd angles never drift into a snap. `moveCorner` clears `drawnAngle` and `snap` on the moved corner and its neighbours, because the user re-drew them. `snap.to` and `snap.drawn` are shown folded to ≤ 180 (88, not 272). Corners with three or more walls still aim at the current angle; they are nearly always snapped 90/180 pairs.
+   - New test: an 86.5° corner stays unsnapped through three measurements in a row.
+3. **Typed angles:** no `setAngle` command in this task. The solver still holds a confirmed angle as a hard term. `addWall` and `splitWall` reset a typed angle, `snap` and `drawnAngle` at any corner whose wall count changes.
+   - New test: `addWall` from a corner with a typed angle succeeds.
+4. **Corners with no walls** are left out of the solve and the uncertainty.
+5. **Not converging** in 50 iterations returns `ok: false`, with message `did not converge` and no causes.
+6. **Corrected tests.**
+   - **Test 5:** type 3 walls (w1, w5 and the chamfer). The room has n − 2 = 3 free lengths, so a 4th typed wall over-determines it.
+   - **Test 7:** a quad drawn with 88° at c1 and 92° at c4. `snapOff` on both, then solve: c1 = 88 ± 0.5. Unsnapping one corner alone can't work, because the angles must sum to 360.
+   - **Test 8:**
+     - Rooms 3000 wide and 3000 tall in a row. Top T1, T2, T3; bottom B1, B2, B3; verticals V0 to V3.
+     - T2 is typed 3000, then T1 typed 3300.
+     - Expect T2 = T3 = B2 = B3 = 3000 and B1 = 3300, heights unchanged, and the right room shifted +300 with its shape unchanged.
+   - **Typo test:** the rectangle with w1 = 4000 and w3 = 4100 must also give a not-square cause for the pair at the ends of w2 (or w4). Its `askDiagonal` joins the pair's first corner's other neighbour and the pair's second corner, and its midpoint lies inside the room.
+   - **Free-direction count:** the number of eigenvalues of the wall-length covariance above (30 mm)².
+   - **Test 10:** every angle is more than 3° from a multiple of 45°.
+7. **`sigmaAfter`** takes `{ wallId } | { a, b }` candidates, so a diagonal can be ranked. ml-matrix is recorded in `decisions.md`.

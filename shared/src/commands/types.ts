@@ -29,6 +29,7 @@ export type Command =
   | { type: 'setAnchor'; floorId: string; cornerId: string | null }
   | { type: 'snapOff'; cornerId: string }
   | { type: 'snapOn'; cornerId: string }
+  | { type: 'solveFloor'; floorId: string }
   | { type: 'batch'; label: string; commands: readonly Command[] }
 
 export type CommandType = Command['type']
@@ -58,6 +59,7 @@ const LABELS: Readonly<Record<CommandType, string>> = {
   setAnchor: 'Set anchor',
   snapOff: 'Keep drawn angle',
   snapOn: 'Snap angle',
+  solveFloor: 'Straighten',
   batch: 'Edit',
 }
 
