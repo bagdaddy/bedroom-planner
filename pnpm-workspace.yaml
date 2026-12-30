@@ -1,0 +1,8 @@
+packages:
+  - shared
+  - web
+  - backend
+  - app
+
+onlyBuiltDependencies:
+  - esbuild

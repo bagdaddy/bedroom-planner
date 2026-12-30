@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+.vite/
+test-results/
+playwright-report/
+blob-report/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+# real client material never goes in the repo (see fixtures/README.md)
+private-fixtures/
+app/ios/
+app/android/
+.vercel
