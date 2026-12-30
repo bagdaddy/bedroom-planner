@@ -111,3 +111,16 @@ Decisions made while building, beyond those in section 11 of the brief. One line
   - Why: the brief says no boolean geometry, and the view and the files must agree.
 - **The 3D view loads only when opened** (944 kB, 249 kB gzipped). Vite's chunk-size warning is about that chunk.
   - Why: the draw and measure screens, which every user opens, stay small.
+- **Exports are written in TypeScript in `shared/`, not with IfcOpenShell or ezdxf on a server.** The plan doc's stack table names the Python libraries. Those two libraries now check every export in `pnpm check:exports`.
+  - Why: the brief puts file export in `shared/`, and keeps the Python service for later IFC validation. Exporting on the device needs no server.
+- **The 2D DXF uses `@tarikjabiri/dxf`** (MIT, no dependencies, maintained). It writes DXF 2007: UTF-8 text and `$INSUNITS` = 4 (mm).
+  - Why: hand-writing R2000+ handles and owner tables is error-prone. ezdxf's strict reader and audit find no errors and make no fixes.
+- **Exports flip y.** The plan is stored y-down, as drawn; CAD and IFC are y-up. `export/cad.ts` is the only place this happens, and the export check fails on a mirrored file.
+- **One 2D DXF per floor.** Each file keeps the floor's own coordinates, so floors lined up in the app line up when overlaid in AutoCAD.
+  - Each wall's centreline (A-WALL-CNTR) equals the model length; the faces are mitred at corners.
+- **IFC4.** Walls are whole extrusions of their mitred outline. Openings are IfcOpeningElements that void the wall, and doors and windows fill them. Spaces are aggregated to storeys.
+  - GlobalIds are hashed from project and element ids, so a re-export keeps its ids.
+  - Openings reach 50 mm past the wall faces and under the floor, so cuts are clean.
+  - Why: this is what Revit needs to put walls on levels and have doors cut walls. Revit cuts the walls, so the app still uses no boolean geometry.
+- **Fixed export test plans** (`shared/src/test-fixtures/exportPlans.ts`) and their files are committed in `fixtures/exports/`. Verify fails when the files are stale. `docs/export-checklist.md` is the hand check in Revit and AutoCAD.
+- **CI installs `uv`** for the export check. verify.sh stops if `uv` is missing rather than skipping the check.
