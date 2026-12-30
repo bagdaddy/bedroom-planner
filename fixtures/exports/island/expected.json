@@ -1,0 +1,94 @@
+{
+  "project": "Room around a shaft",
+  "storeys": [
+    {
+      "name": "Ground floor",
+      "elevation": 0,
+      "walls": [
+        {
+          "name": "Wall 1",
+          "length": 6000,
+          "height": 3000,
+          "volume": 1632000000,
+          "openings": [
+            {
+              "kind": "door",
+              "start": 1000,
+              "width": 800
+            }
+          ]
+        },
+        {
+          "name": "Wall 2",
+          "length": 6000,
+          "height": 3000,
+          "volume": 1800000000,
+          "openings": []
+        },
+        {
+          "name": "Wall 3",
+          "length": 6000,
+          "height": 3000,
+          "volume": 1800000000,
+          "openings": []
+        },
+        {
+          "name": "Wall 4",
+          "length": 6000,
+          "height": 3000,
+          "volume": 1800000000,
+          "openings": []
+        },
+        {
+          "name": "Wall 5",
+          "length": 1000,
+          "height": 3000,
+          "volume": 300000000,
+          "openings": []
+        },
+        {
+          "name": "Wall 6",
+          "length": 1000,
+          "height": 3000,
+          "volume": 300000000,
+          "openings": []
+        },
+        {
+          "name": "Wall 7",
+          "length": 1000,
+          "height": 3000,
+          "volume": 300000000,
+          "openings": []
+        },
+        {
+          "name": "Wall 8",
+          "length": 1000,
+          "height": 3000,
+          "volume": 300000000,
+          "openings": []
+        }
+      ],
+      "spaces": 2
+    }
+  ],
+  "dxf": [
+    {
+      "file": "island-ground-floor.dxf",
+      "floor": "Ground floor",
+      "wallLengths": [
+        6000,
+        6000,
+        6000,
+        6000,
+        1000,
+        1000,
+        1000,
+        1000
+      ]
+    }
+  ],
+  "dxf3d": {
+    "file": "island-3d.dxf",
+    "maxHalfThickness": 50
+  }
+}
