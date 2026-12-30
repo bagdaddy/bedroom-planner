@@ -61,12 +61,37 @@ test('two opposite walls that disagree are explained, and one tap fixes it', asy
   const dialog = page.getByTestId('contradiction')
   await expect(dialog).toBeVisible()
   await expect(dialog).toContainText('cannot all be true')
-  // the likely typo on the first wall: it would be 4 100 if the new value is right
-  const fix = dialog.getByRole('button', { name: /was 4\s100 mm/ })
+  // walls are named by number, never by id
+  await expect(dialog).not.toContainText('w-')
+  // the likely typo on wall 1: keep the new value and measure wall 1 again (no invented value)
+  const fix = dialog.getByRole('button', { name: /^Wall 1 may be wrong .*4\s100 mm.*measure it again/ })
   await expect(fix).toBeVisible()
   await fix.click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.locator('[data-wall-id][data-state="confirmed"]')).toHaveCount(2)
+  await expect(page.locator('[data-wall-id][data-state="confirmed"]')).toHaveCount(1)
+  await expect(page.locator('[data-wall-id][data-state="asking"]')).toHaveCount(1)
+  // wall 1 is unsure again, so the loop will ask for it
+  await expect(page.locator('[data-wall-id]').first()).toHaveAttribute('data-state', /unsure|asking/)
+})
+
+test('Backspace while measuring never deletes the wall selected while drawing', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Wall', exact: true }).click()
+  await drawChain(page, testInfo, [[0, 0], [4000, 0], [4000, 3000], [0, 3000], [0, 0]])
+  await page.getByRole('button', { name: 'Select', exact: true }).click()
+  await tapMm(page, testInfo, 2000, 0)
+  await expect(page.locator('[data-wall-id][data-selected]')).toHaveCount(1)
+  await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: 'Measure' }).click()
+  await page.locator('body').press('Backspace')
+  await page.locator('body').press('Delete')
+  await expect(page.locator('[data-wall-id]')).toHaveCount(4)
+  await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: 'Draw' }).click()
+  await expect(page.locator('[data-wall-id][data-selected]')).toHaveCount(0)
+})
+
+test('walls are numbered on the plan while measuring', async ({ page }, testInfo) => {
+  await rectangleThenMeasure(page, testInfo)
+  await expect(page.locator('[data-wall-number]')).toHaveCount(4)
 })
 
 test('a negative value is refused with a message', async ({ page }, testInfo) => {

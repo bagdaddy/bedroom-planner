@@ -91,6 +91,21 @@ export const PlanSvg = memo(function PlanSvg({ floor, view, selectedId, askingWa
           )
         })}
       </g>
+      {showConfidence && (
+        <g data-layer="wall-numbers" pointerEvents="none">
+          {floor.walls.map((w, i) => {
+            const a = pos.get(w.from)
+            const b = pos.get(w.to)
+            if (!a || !b) return null
+            return (
+              <g key={w.id} data-wall-number={i + 1} transform={`translate(${(a.x + b.x) / 2} ${(a.y + b.y) / 2})`}>
+                <circle r={11} fill="var(--surface)" stroke="var(--line)" />
+                <text textAnchor="middle" dominantBaseline="central" fontSize={12} fontWeight={600} fill="var(--ink)">{i + 1}</text>
+              </g>
+            )
+          })}
+        </g>
+      )}
       <g data-layer="corners">
         {floor.corners.map((c) => {
           const p = pos.get(c.id)!

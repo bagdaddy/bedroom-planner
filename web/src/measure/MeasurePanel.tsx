@@ -1,24 +1,17 @@
 // The measuring side panel (design: Review artboard): one question at a time, a big mm field,
 // Confirm / Skip, what comes next, and whether the plan is verified.
-import type { Cause, Floor, Question } from '@designi/shared'
+import type { Floor, Question } from '@designi/shared'
 import type { MeasureSession } from './useMeasureSession'
+import { causeLabel, contradictionText, wallLabel } from './labels'
 
 const mm = (v: number) => Math.round(v).toLocaleString('lt-LT')
 
-function title(q: Question): string {
-  return q.kind === 'wall' ? 'Measure the highlighted wall' : 'Measure corner to corner across the room'
+function title(q: Question, floor: Floor): string {
+  return q.kind === 'wall' ? `Measure ${wallLabel(floor, q.wallId).toLowerCase()}` : 'Measure corner to corner across the room'
 }
 
 function hint(q: Question): string {
   return q.kind === 'wall' ? 'Corner to corner along the green wall.' : 'Along the green dashed line, from one corner to the other.'
-}
-
-function describeCause(c: Cause, floor: Floor): string {
-  if (c.kind === 'typo') {
-    const isWall = floor.walls.some((w) => w.id === c.id)
-    return `${isWall ? 'Wall' : 'Measurement'} ${c.id} was ${mm(c.impliedValue)} mm`
-  }
-  return c.cornerIds.length === 1 ? 'That corner is not square' : 'Those corners are not square'
 }
 
 function Progress({ done, total }: { done: number; total: number }) {
@@ -55,13 +48,12 @@ function Pending({ s, floor }: { s: MeasureSession; floor: Floor }) {
   return (
     <div role="alertdialog" aria-labelledby="contra-title" className="notice notice-warn stack-tight" data-testid="contradiction">
       <strong id="contra-title">These measurements cannot all be true.</strong>
-      <span>{contradiction.message}</span>
+      <span>{contradictionText(contradiction, floor)}</span>
       {contradiction.causes.length > 0 && <span>Most likely:</span>}
       <div className="stack-tight">
         {contradiction.causes.map((c, i) => (
           <button key={i} type="button" className="btn-secondary" onClick={() => s.resolve(c)}>
-            {describeCause(c, floor)}
-            {c.kind === 'not-square' ? ' — measure the diagonal' : ''}
+            {causeLabel(c, floor, s.isThisAnswer(c))}
           </button>
         ))}
         <button type="button" className="btn-secondary" onClick={s.dismiss}>Re-enter</button>
@@ -86,7 +78,7 @@ export function MeasurePanel({ s, floor, onExport }: { s: MeasureSession; floor:
               s.confirm()
             }}
           >
-            <h1 className="side-title">{title(q)}</h1>
+            <h1 className="side-title">{title(q, floor)}</h1>
             <p className="muted">{hint(q)}</p>
             <label htmlFor="measure-value" className="field-label">Length</label>
             <div className="big-input">
@@ -127,7 +119,7 @@ export function MeasurePanel({ s, floor, onExport }: { s: MeasureSession; floor:
             <h2 className="eyebrow">Next up</h2>
             <ol className="next-list">
               {next.map((x, i) => (
-                <li key={i}><span className="mono badge">{s.answered + i + 2}</span>{x.kind === 'wall' ? `Wall ${x.wallId}` : 'A diagonal'}</li>
+                <li key={i}><span className="mono badge">{s.answered + i + 2}</span>{x.kind === 'wall' ? wallLabel(floor, x.wallId) : 'A diagonal'}</li>
               ))}
             </ol>
           </section>

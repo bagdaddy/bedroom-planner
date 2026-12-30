@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyCommand, solveFloor, type Floor, type Project } from '@designi/shared'
-import { answerCommands, fixCommands, previewAnswer } from './answer'
+import { answerCommands, fixFor, previewAnswer } from './answer'
 
 function rect(): Project {
   const d = (value: number) => ({ value, source: 'sketch' as const, confidence: 0, toleranceMm: 1000, confirmed: false })
@@ -21,15 +21,11 @@ const run = (p: Project, commands: ReturnType<typeof answerCommands>) => {
   if (!r.ok) throw new Error(r.error)
   return r.project
 }
-const ids = () => {
-  let n = 0
-  return (k: string) => `${k}${++n}`
-}
 
 describe('measuring answers', () => {
   it('previewing a wall answer gives the solved floor without touching the project', () => {
     const p = rect()
-    const r = previewAnswer(p, 'f1', { kind: 'wall', wallId: 'w1', suggested: 4000 }, 4200)
+    const r = previewAnswer(p, 'f1', { kind: 'wall', wallId: 'w1', suggested: 4000 }, 4200, 'm-1')
     expect(r.kind).toBe('ok')
     if (r.kind !== 'ok') return
     expect(r.floor.walls.find((w) => w.id === 'w3')!.length.value).toBeCloseTo(4200, 0)
@@ -37,30 +33,80 @@ describe('measuring answers', () => {
   })
 
   it('a contradicting answer previews as a contradiction with a typo cause', () => {
-    const p = run(rect(), answerCommands('f1', { kind: 'wall', wallId: 'w1', suggested: 4000 }, 4000, ids()))
-    const r = previewAnswer(p, 'f1', { kind: 'wall', wallId: 'w3', suggested: 4000 }, 4100)
+    const p = run(rect(), answerCommands('f1', { kind: 'wall', wallId: 'w1', suggested: 4000 }, 4000, 'm-1'))
+    const r = previewAnswer(p, 'f1', { kind: 'wall', wallId: 'w3', suggested: 4000 }, 4100, 'm-1')
     expect(r.kind).toBe('contradiction')
     if (r.kind !== 'contradiction') return
     expect(r.contradiction.causes.some((c) => c.kind === 'typo' && c.id === 'w3')).toBe(true)
   })
 
   it('an impossible value is reported as invalid, not thrown', () => {
-    expect(previewAnswer(rect(), 'f1', { kind: 'wall', wallId: 'w1', suggested: 4000 }, -5).kind).toBe('invalid')
+    expect(previewAnswer(rect(), 'f1', { kind: 'wall', wallId: 'w1', suggested: 4000 }, -5, 'm-1').kind).toBe('invalid')
   })
 
   it('a diagonal answer adds a measurement and solves', () => {
-    const p = run(rect(), answerCommands('f1', { kind: 'diagonal', a: 'c1', b: 'c3', suggested: 5000 }, 5000, ids()))
+    const p = run(rect(), answerCommands('f1', { kind: 'diagonal', a: 'c1', b: 'c3', suggested: 5000 }, 5000, 'm-1'))
     expect(p.floors[0]!.measurements).toHaveLength(1)
   })
 
-  it('fixing a typo keeps the new value and corrects the other wall', () => {
-    const p = run(rect(), answerCommands('f1', { kind: 'wall', wallId: 'w1', suggested: 4000 }, 4000, ids()))
+  it('a diagonal previews and applies under the same measurement id', () => {
+    const q = { kind: 'diagonal' as const, a: 'c1', b: 'c3', suggested: 5000 }
+    const r = previewAnswer(rect(), 'f1', q, 5000, 'm-7')
+    expect(r.kind).toBe('ok')
+    const p = run(rect(), answerCommands('f1', q, 5000, 'm-7'))
+    expect(p.floors[0]!.measurements.map((m) => m.id)).toEqual(['m-7'])
+  })
+
+  it('a typo on another wall keeps the new value and puts that wall back to be measured, never inventing a value', () => {
+    const p = run(rect(), answerCommands('f1', { kind: 'wall', wallId: 'w1', suggested: 4000 }, 4000, 'm-1'))
     const q = { kind: 'wall' as const, wallId: 'w3', suggested: 4000 }
-    const r = previewAnswer(p, 'f1', q, 4100)
+    const r = previewAnswer(p, 'f1', q, 4100, 'm-1')
     if (r.kind !== 'contradiction') throw new Error('expected contradiction')
     const typoOnW1 = r.contradiction.causes.find((c) => c.kind === 'typo' && c.id === 'w1')!
-    const fixed = run(p, fixCommands('f1', q, 4100, typoOnW1, ids())!)
-    expect(fixed.floors[0]!.walls.find((w) => w.id === 'w1')!.length.value).toBeCloseTo(4100, -1)
-    expect(fixed.floors[0]!.walls.find((w) => w.id === 'w3')!.length.value).toBe(4100)
+    const fix = fixFor('f1', q, 4100, 'm-1', typoOnW1)
+    if (fix.kind !== 'apply') throw new Error('expected commands')
+    const fixed = run(p, fix.commands)
+    const w1 = fixed.floors[0]!.walls.find((w) => w.id === 'w1')!
+    expect(w1.length.confirmed).toBe(false)
+    expect(w1.length.value).toBeCloseTo(4100, -1)
+    expect(fixed.floors[0]!.walls.find((w) => w.id === 'w3')!.length).toMatchObject({ value: 4100, confirmed: true })
+  })
+
+  /** w1 = 4000 and w2 = 3000 typed, then the diagonal c1~c3 answered 5400 (should be 5000). */
+  function diagonalConflict() {
+    let p = run(rect(), answerCommands('f1', { kind: 'wall', wallId: 'w1', suggested: 4000 }, 4000, 'x'))
+    p = run(p, answerCommands('f1', { kind: 'wall', wallId: 'w2', suggested: 3000 }, 3000, 'x'))
+    const q = { kind: 'diagonal' as const, a: 'c1', b: 'c3', suggested: 5000 }
+    const r = previewAnswer(p, 'f1', q, 5400, 'm-9')
+    if (r.kind !== 'contradiction') throw new Error('expected contradiction')
+    return { p, q, causes: r.contradiction.causes }
+  }
+
+  it('a typo in the diagonal just typed asks to re-enter it (the first cause used to fail)', () => {
+    const { q, causes } = diagonalConflict()
+    const self = causes.find((c) => c.kind === 'typo' && c.id === 'm-9')
+    expect(self).toBeDefined()
+    expect(fixFor('f1', q, 5400, 'm-9', self!)).toEqual({ kind: 'reenter', suggested: 5000 })
+  })
+
+  it('every cause of a diagonal conflict gives commands that apply, or asks to re-enter', () => {
+    const { p, q, causes } = diagonalConflict()
+    expect(causes.length).toBeGreaterThan(1)
+    for (const cause of causes) {
+      const fix = fixFor('f1', q, 5400, 'm-9', cause)
+      if (fix.kind === 'reenter') continue
+      const r = applyCommand(p, { type: 'batch', label: 'Measure', commands: fix.commands })
+      expect(r.ok, JSON.stringify(cause)).toBe(true)
+    }
+  })
+
+  it('a not-square cause stops snapping those corners and leaves the floor solved, keeping the diagonal', () => {
+    const { p, q, causes } = diagonalConflict()
+    const notSquare = causes.find((c) => c.kind === 'not-square')!
+    const fix = fixFor('f1', q, 5400, 'm-9', notSquare)
+    if (fix.kind !== 'apply') throw new Error('expected commands')
+    expect(fix.commands.at(-1)).toEqual({ type: 'solveFloor', floorId: 'f1' })
+    const fixed = run(p, fix.commands)
+    expect(fixed.floors[0]!.measurements.map((m) => m.id)).toEqual(['m-9'])
   })
 })

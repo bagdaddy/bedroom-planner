@@ -53,6 +53,15 @@ export function Editor({ store, floorId, mode = 'draw', onExport = () => {} }: E
   }, [dispatch])
 
   const measuring = mode === 'measure'
+  // a selection made while drawing does not carry into measuring (adjusted during render, not in an effect)
+  const [wasMeasuring, setWasMeasuring] = useState(measuring)
+  if (wasMeasuring !== measuring) {
+    setWasMeasuring(measuring)
+    if (measuring) {
+      setSelectedId(null)
+      setChain(null)
+    }
+  }
   const session = useMeasureSession({ project, floor, dispatch, enabled: measuring })
   const previewFloor = measuring && session.preview?.kind === 'ok' ? session.preview.floor : null
 
@@ -152,13 +161,16 @@ export function Editor({ store, floorId, mode = 'draw', onExport = () => {} }: E
       } else if (e.key === 'Escape') {
         setChain(null)
         setSelectedId(null)
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && !measuring) {
+        // measuring hides the selection, so nothing may be deleted from there
         deleteSelected()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [undo, redo, deleteSelected])
+  }, [undo, redo, deleteSelected, measuring])
+
+
 
   const asking = session.question
   const askingWallId = measuring && asking?.kind === 'wall' ? asking.wallId : null

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { measurePlan, needsConfirmation, type Cause, type Command, type Contradiction, type Floor, type MeasurePlan, type Project, type Question } from '@designi/shared'
 import type { DispatchResult } from '../store/projectStore'
 import { newId } from '../editor/ids'
-import { answerCommands, fixCommands, previewAnswer, type Preview } from './answer'
+import { answerCommands, fixFor, isThisAnswer, previewAnswer, type Preview } from './answer'
 
 export type Pending = { kind: 'lidar'; differenceMm: number } | { kind: 'contradiction'; contradiction: Contradiction } | null
 
@@ -22,6 +22,8 @@ export type MeasureSession = {
   skip: () => void
   askWall: (wallId: string) => void
   resolve: (cause: Cause) => void
+  /** Whether a cause is a typo in the value being typed now. */
+  isThisAnswer: (cause: Cause) => boolean
   dismiss: () => void
 }
 
@@ -43,14 +45,16 @@ export function useMeasureSession({ project, floor, dispatch, enabled }: Args): 
   const [override, setOverride] = useState<Question | null>(null)
   const [text, setText] = useState('')
   const [pending, setPending] = useState<Pending>(null)
+  // one id per diagonal answer, shared by its preview and the applied command
+  const [measurementId, setMeasurementId] = useState(() => newId('m'))
 
   const plan = useMemo(() => (enabled ? measurePlan(floor, skipped) : EMPTY), [enabled, floor, skipped])
   const verified = enabled && floor.walls.length > 0 && plan.unsure.length === 0
   const question = override ?? plan.questions[0] ?? null
   const value = parseMm(text)
   const preview = useMemo(
-    () => (enabled && question && value !== null ? previewAnswer(project, floor.id, question, value) : null),
-    [enabled, project, floor.id, question, value],
+    () => (enabled && question && value !== null ? previewAnswer(project, floor.id, question, value, measurementId) : null),
+    [enabled, project, floor.id, question, value, measurementId],
   )
   const answered = floor.walls.filter((w) => w.length.confirmed).length + floor.measurements.filter((m) => m.value.confirmed).length
 
@@ -58,6 +62,7 @@ export function useMeasureSession({ project, floor, dispatch, enabled }: Args): 
     setText('')
     setOverride(null)
     setPending(null)
+    setMeasurementId(newId('m'))
   }
 
   const apply = (commands: Command[], label: string) => {
@@ -77,23 +82,20 @@ export function useMeasureSession({ project, floor, dispatch, enabled }: Args): 
       setPending({ kind: 'contradiction', contradiction: preview.contradiction })
       return
     }
-    apply(answerCommands(floor.id, question, value, newId), 'Measure')
+    apply(answerCommands(floor.id, question, value, measurementId), 'Measure')
   }
 
   const resolve = (cause: Cause) => {
     if (!question || value === null) return
-    const commands = fixCommands(floor.id, question, value, cause, newId)
-    if (!commands) return
-    if (cause.kind === 'not-square') {
-      // keep the value and stop snapping the corner, then ask for the diagonal across it
-      if (dispatch({ type: 'batch', label: 'Measure', commands: commands.slice(0, -1) }).ok) {
-        setText('')
-        setPending(null)
-        setOverride({ kind: 'diagonal', a: cause.askDiagonal.a, b: cause.askDiagonal.b, suggested: 0 })
-      }
+    const fix = fixFor(floor.id, question, value, measurementId, cause)
+    if (fix.kind === 'reenter') {
+      // ask the same question again, suggesting the value that would fit
+      setOverride({ ...question, suggested: fix.suggested })
+      setText('')
+      setPending(null)
       return
     }
-    apply(commands, 'Measure')
+    apply(fix.commands, 'Measure')
   }
 
   return {
@@ -118,6 +120,7 @@ export function useMeasureSession({ project, floor, dispatch, enabled }: Args): 
       setPending(null)
     },
     resolve,
+    isThisAnswer: (cause) => (question ? isThisAnswer(question, measurementId, cause) : false),
     dismiss: () => setPending(null),
   }
 }
