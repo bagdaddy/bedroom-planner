@@ -22,22 +22,29 @@ export async function tapMm(page: Page, testInfo: TestInfo, x: number, y: number
 
 /** Drag from one world point to another with the mouse or one finger. */
 export async function dragMm(page: Page, testInfo: TestInfo, from: [number, number], to: [number, number]) {
-  const o = await planOrigin(page)
-  const a = { x: o.x + px(from[0]), y: o.y + px(from[1]) }
-  const b = { x: o.x + px(to[0]), y: o.y + px(to[1]) }
   const steps = 8
+  const path = Array.from({ length: steps + 1 }, (_, i): [number, number] => [from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps])
+  await strokeMm(page, testInfo, path)
+}
+
+/** Press, move through every world point in order, release: a mouse drag or a one-finger stroke. */
+export async function strokeMm(page: Page, testInfo: TestInfo, path: [number, number][]) {
+  const o = await planOrigin(page)
+  const pts = path.map(([x, y]) => ({ x: o.x + px(x), y: o.y + px(y) }))
+  const [first, ...rest] = pts
+  if (!first) return
   if (!usesTouch(testInfo)) {
-    await page.mouse.move(a.x, a.y)
+    await page.mouse.move(first.x, first.y)
     await page.mouse.down()
-    for (let i = 1; i <= steps; i++) await page.mouse.move(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps)
+    for (const p of rest) await page.mouse.move(p.x, p.y)
     await page.mouse.up()
     return
   }
   const cdp = await page.context().newCDPSession(page)
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y, id: 1 }] : [] })
-  await touch('touchStart', a)
-  for (let i = 1; i <= steps; i++) await touch('touchMove', { x: a.x + ((b.x - a.x) * i) / steps, y: a.y + ((b.y - a.y) * i) / steps })
+  await touch('touchStart', first)
+  for (const p of rest) await touch('touchMove', p)
   await touch('touchEnd')
   await cdp.detach()
 }

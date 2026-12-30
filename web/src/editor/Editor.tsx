@@ -7,6 +7,7 @@ import { PlanSvg } from './PlanSvg'
 import { usePointerGestures } from './usePointerGestures'
 import { DEFAULT_VIEW, pan, toScreen, toWorld, zoomAt, type View } from './viewport'
 import { planWallClick } from './wallTool'
+import { planFreehand } from './freehandTool'
 import { newId } from './ids'
 import { Toolbar, type Tool } from './Toolbar'
 import { SelectionPanel } from './SelectionPanel'
@@ -34,6 +35,8 @@ export function Editor({ store, floorId }: { store: StoreApi<ProjectState>; floo
   const [chain, setChain] = useState<string | null>(null)
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null)
   const [drag, setDrag] = useState<Drag>(null)
+  /** The freehand stroke being drawn, in world mm. */
+  const [stroke, setStroke] = useState<{ x: number; y: number }[] | null>(null)
   const panning = useRef(false)
 
   const run = useCallback((commands: Command[], label: string) => {
@@ -67,6 +70,10 @@ export function Editor({ store, floorId }: { store: StoreApi<ProjectState>; floo
     },
     onDragStart: (p, target) => {
       const world = toWorld(view, p)
+      if (tool === 'freehand') {
+        setStroke([world])
+        return true
+      }
       const t = hitTest(floor, world, radiusMm)
       const isCorner = target.getAttribute('data-hit') === 'corner' || t.kind === 'corner'
       if (tool === 'select' && isCorner) {
@@ -82,7 +89,10 @@ export function Editor({ store, floorId }: { store: StoreApi<ProjectState>; floo
       return false
     },
     onDragMove: (p, delta) => {
-      if (drag) {
+      if (stroke) {
+        const w = toWorld(view, p)
+        setStroke((s) => (s ? [...s, w] : s))
+      } else if (drag) {
         const w = toWorld(view, p)
         setDrag({ ...drag, x: w.x, y: w.y })
       } else if (panning.current) {
@@ -90,6 +100,8 @@ export function Editor({ store, floorId }: { store: StoreApi<ProjectState>; floo
       }
     },
     onDragEnd: () => {
+      if (stroke) run(planFreehand(project, floor.id, stroke, radiusMm, newId), 'Draw freehand')
+      setStroke(null)
       if (drag) run([{ type: 'moveCorner', cornerId: drag.cornerId, x: Math.round(drag.x), y: Math.round(drag.y) }], 'Move corner')
       setDrag(null)
       panning.current = false
@@ -148,6 +160,18 @@ export function Editor({ store, floorId }: { store: StoreApi<ProjectState>; floo
           }}
         >
           <PlanSvg floor={shown} view={view} selectedId={selectedId} />
+          {stroke && stroke.length > 1 && (
+            <polyline
+              data-testid="freehand-stroke"
+              points={stroke.map((w) => toScreen(view, w)).map((q) => `${q.x},${q.y}`).join(' ')}
+              fill="none"
+              stroke="var(--wall-active)"
+              strokeWidth={3}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              pointerEvents="none"
+            />
+          )}
           {rubber && <line x1={rubber.a.x} y1={rubber.a.y} x2={rubber.b.x} y2={rubber.b.y} stroke="var(--wall-active)" strokeWidth={3} strokeDasharray="6 6" pointerEvents="none" />}
         </svg>
         {lastError && <p role="alert" className="error-toast">{lastError}</p>}
