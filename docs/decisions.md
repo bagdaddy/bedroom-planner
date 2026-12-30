@@ -107,8 +107,10 @@ Decisions made while building, beyond those in section 11 of the brief. One line
 - **When walls change, room-height overrides are carried to the new room ids.** A new room inherits from the smallest old room that contains it.
   - Why: room ids hash their walls, so splitting a room changes its id. Both halves keep the height.
 - **Export needs every floor with walls verified.**
-- **One 3D geometry for the view and the exports.** `shared/model3d` builds each wall as an outline in its own plane with rectangular holes, extruded by its thickness. Walls are extended by half the meeting wall at corners. The 3D view, IFC and DXF all read this.
-  - Why: the brief says no boolean geometry, and the view and the files must agree.
+- **One wall outline for every output.** `shared/model3d/faces.ts` mitres each wall's two faces where they meet the next wall around the corner. Collinear walls end square.
+  - IFC and the 2D DXF use that outline directly.
+  - The 3D view and the 3D DXF cut it into vertical prisms around the openings (`wallPieces`).
+  - Why: the brief says no boolean geometry, and the view and the files must agree. The first version extended 3D walls by half a thickness, which left teeth at angled corners and overlaps at T junctions (review).
 - **The 3D view loads only when opened** (944 kB, 249 kB gzipped). Vite's chunk-size warning is about that chunk.
   - Why: the draw and measure screens, which every user opens, stay small.
 - **Exports are written in TypeScript in `shared/`, not with IfcOpenShell or ezdxf on a server.** The plan doc's stack table names the Python libraries. Those two libraries now check every export in `pnpm check:exports`.
@@ -126,3 +128,10 @@ Decisions made while building, beyond those in section 11 of the brief. One line
 - **CI installs `uv`** for the export check. verify.sh stops if `uv` is missing rather than skipping the check.
 - **A furniture wall must be typed or laser-measured** (I4-3). An unconfirmed furniture wall is handled like a doubted value: it is asked first, and it counts as unsure until confirmed, even when the solver already pins its length. Skipping it keeps export locked. You mark a furniture wall while drawing, with the selected wall's checkbox.
   - Why: the brief says a plan is verified only when every furniture wall is confirmed. Furniture is built to these walls, so inference is not enough.
+- **A drag that changes a measured value marks it to measure again.** A measured wall or diagonal stretched beyond its tolerance by a corner drag goes back to sketch and is asked first, as with "Measure it again". Nudges within tolerance keep the measurement.
+  - Why: the plan otherwise stayed verified while the exports disagreed with the typed lengths (review).
+- **A merged room keeps the tallest override among the rooms it came from.** A wall bounding fewer than two rooms also takes the room around its middle (an island or a stub wall).
+  - Why: the merged room's height used to depend on edge order. Island walls ignored the room around them (review).
+- **A reference point can be unset** (null), and "Line up" waits until both floors have one. A new floor no longer copies the point of the floor below.
+  - Why: an unset point at (0, 0) looked like a chosen one and threw floors off-screen (review).
+- **Openings may not overlap when placed or resized, but a typed wall length that squeezes them is accepted.** The 3D model clips any overlap that remains. Two floors may not share an elevation. A height for a room that does not exist is refused.

@@ -17,6 +17,7 @@ The fixed test plans and their exports live in `fixtures/exports/`, one folder p
 | `one-room/` | One 4.0 × 3.0 m room with one door and one window: the simplest case | `one-room.ifc`, `one-room-ground-floor.dxf`, `one-room-3d.dxf` |
 | `two-floors/` | Two storeys, 250 mm outer walls, a 100 mm inner wall (T junctions), a 3.1 m room on the upper floor, Lithuanian names, an apostrophe in the project name | `two-floors.ifc`, `two-floors-pirmas-aukstas.dxf`, `two-floors-antras-aukstas.dxf`, `two-floors-3d.dxf` |
 | `angled/` | A 135° corner and a diagonal wall with a window | `angled.ifc`, `angled-ground-floor.dxf`, `angled-3d.dxf` |
+| `island/` | A 6 × 6 m room, 3000 mm high, around a 1 × 1 m shaft: a room with a hole | `island.ifc`, `island-ground-floor.dxf`, `island-3d.dxf` |
 
 Each folder also holds:
 - `expected.json`: every number below, per wall.
@@ -48,7 +49,10 @@ Open each `.ifc` with **File → Open → IFC**, using the default import option
 6. **Sizes.**
    - Measure `one-room` Wall 1 from corner to corner along its centre: 4000 mm.
    - Measure `angled` Wall 3, the diagonal: 2828 mm.
-7. **Rooms.** Spaces appear: 2 on *Pirmas aukštas*, 1 on *Antras aukštas*.
+7. **Rooms.**
+   - Spaces appear: 2 on *Pirmas aukštas*, 1 on *Antras aukštas*.
+   - In `island.ifc`, the big room's space has a hole where the shaft is, and the shaft is its own space. They do not overlap.
+   - The shaft walls are 3000 mm high, like the room around them.
 8. **Stacking.** In 3D, the upper floor sits over the left room of the ground floor. Its right-hand outer wall lines up with the ground floor's inner wall at x = 5000.
 
 ## AutoCAD (about 10 minutes)
