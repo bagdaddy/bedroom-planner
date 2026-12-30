@@ -34,7 +34,7 @@ export async function dragMm(page: Page, testInfo: TestInfo, from: [number, numb
     return
   }
   const cdp = await page.context().newCDPSession(page)
-  const touch = (type: string, p?: { x: number; y: number }) =>
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y, id: 1 }] : [] })
   await touch('touchStart', a)
   for (let i = 1; i <= steps; i++) await touch('touchMove', { x: a.x + ((b.x - a.x) * i) / steps, y: a.y + ((b.y - a.y) * i) / steps })
