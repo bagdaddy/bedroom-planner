@@ -9,6 +9,8 @@ import { dist, projectOnSegment } from '../geometry/vec'
 import type { Command } from './types'
 import { solveFloor } from '../solver/solve'
 import { mergeWalls } from './merge'
+import { alignFloor, deleteFloor, setFloor, setReferencePoint } from './floors'
+import { carryRoomHeights } from '../rooms/heights'
 import { forgetDrawnAngle, forgetDrawnLength } from './drawn'
 import { CommandError, cornerById, cornerOf, floorById, measurementById, openingById, wallById } from './lookup'
 
@@ -22,7 +24,7 @@ const ON_WALL_MM = 1
 
 export function applyCommand(project: Project, cmd: Command): ApplyResult {
   try {
-    const next = cmd.type === 'batch' ? applyBatch(project, cmd.commands) : produce(project, (draft) => run(draft, cmd))
+    const next = cmd.type === 'batch' ? applyBatch(project, cmd.commands) : withRoomHeightsCarried(project, produce(project, (draft) => run(draft, cmd)))
     if (next === project) return { ok: true, project }
     const check = validateProject(next)
     if (!check.ok) {
@@ -33,6 +35,22 @@ export function applyCommand(project: Project, cmd: Command): ApplyResult {
     if (error instanceof CommandError) return { ok: false, error: error.message }
     throw error
   }
+}
+
+/** When walls change on a floor with room-height overrides, carry the overrides to the new room ids. */
+function withRoomHeightsCarried(before: Project, after: Project): Project {
+  if (after === before) return after
+  const changed = after.floors.filter((f) => {
+    const old = before.floors.find((o) => o.id === f.id)
+    return old !== undefined && old.walls !== f.walls && Object.keys(old.roomHeights).length > 0
+  })
+  if (changed.length === 0) return after
+  return produce(after, (draft) => {
+    for (const f of changed) {
+      const old = before.floors.find((o) => o.id === f.id)!
+      draft.floors.find((d) => d.id === f.id)!.roomHeights = carryRoomHeights(old, f)
+    }
+  })
 }
 
 function applyBatch(project: Project, commands: readonly Command[]): Project {
@@ -69,6 +87,14 @@ function run(p: Project, cmd: Exclude<Command, { type: 'batch' }>): void {
         anchorCornerIds: [], recheck: [],
       })
       return
+    case 'setFloor':
+      return setFloor(p, cmd.floorId, cmd.patch)
+    case 'deleteFloor':
+      return deleteFloor(p, cmd.floorId)
+    case 'setReferencePoint':
+      return setReferencePoint(p, cmd.floorId, cmd.x, cmd.y)
+    case 'alignFloor':
+      return alignFloor(p, cmd.floorId, cmd.toFloorId)
     case 'setWallHeight':
       floorById(p, cmd.floorId).wallHeight = cmd.value
       return

@@ -1,8 +1,10 @@
 // Validation: shape via Zod, then the cross-reference rules Zod cannot express.
 import { ProjectSchema, type Dim, type Floor, type Project, type Wall } from './schema'
+import { wallHeights } from '../rooms/heights'
 
 export type ValidationRule =
   | 'shape'
+  | 'floor-name'
   | 'unique-id'
   | 'wall-corner-exists'
   | 'wall-distinct-corners'
@@ -87,6 +89,7 @@ function checkIds(project: Project): ValidationIssue[] {
 
 function checkFloor(floor: Floor, path: string): ValidationIssue[] {
   const issues: ValidationIssue[] = []
+  if (floor.name.trim() === '') issues.push({ rule: 'floor-name', path: `${path}.name`, message: 'a floor needs a name' })
   if (floor.wallHeight <= 0) {
     issues.push({ rule: 'floor-height-positive', path: `${path}.wallHeight`, message: `wall height must be above 0, got ${floor.wallHeight}` })
   }
@@ -102,12 +105,15 @@ function checkFloor(floor: Floor, path: string): ValidationIssue[] {
   floor.anchorCornerIds.forEach((a, ai) => {
     if (!cornerIds.has(a)) issues.push({ rule: 'anchor-exists', path: `${path}.anchorCornerIds.${ai}`, message: `anchor corner "${a}" is not on this floor` })
   })
-  // A room override can raise a wall above the floor default, so openings are checked against the tallest.
+  // Openings are checked against their own wall's height (room overrides raise some walls). With a
+  // broken wall graph rooms cannot be derived, so fall back to the tallest height on the floor.
   const tallest = Math.max(floor.wallHeight, ...Object.values(floor.roomHeights))
+  const graphOk = floor.walls.every((w) => cornerIds.has(w.from) && cornerIds.has(w.to) && w.from !== w.to)
+  const heights = graphOk ? wallHeights(floor) : null
   const pairs = new Map<string, string>()
   floor.walls.forEach((wall, wi) => {
     const wp = `${path}.walls.${wi}`
-    issues.push(...checkWall(wall, wp, cornerIds, tallest))
+    issues.push(...checkWall(wall, wp, cornerIds, heights?.get(wall.id) ?? tallest))
     const key = [wall.from, wall.to].sort().join('|')
     const other = pairs.get(key)
     if (other !== undefined && wall.from !== wall.to) {

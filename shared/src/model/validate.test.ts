@@ -84,6 +84,7 @@ describe('validateProject', () => {
     }, 'unique-id'],
     ['zero wall height', (p: Project) => { p.floors[0]!.wallHeight = 0 }, 'floor-height-positive'],
     ['negative room height', (p: Project) => { p.floors[0]!.roomHeights['r1'] = -5 }, 'floor-height-positive'],
+    ['empty floor name', (p: Project) => { p.floors[0]!.name = ' ' }, 'floor-name'],
     ['negative slab', (p: Project) => { p.floors[0]!.slabThickness = -1 }, 'shape'],
     ['duplicate floor id', (p: Project) => { p.floors.push({ ...structuredClone(p.floors[0]!), corners: [], walls: [] }) }, 'unique-id'],
     ['snap with a bad target', (p: Project) => { p.floors[0]!.corners[0]!.snap = { to: 60, drawn: 61 } }, 'snap-target'],

@@ -1,12 +1,19 @@
 // Every change to the model is one of these named, JSON-serialisable commands.
 // The UI, undo/redo, and later an AI agent or MCP server all speak this language.
 import type { Opening, Source } from '../model/schema'
+import type { FloorPatch } from './floors'
 
 type Measured = 'typed' | 'laser'
 
 export type Command =
   | { type: 'renameProject'; name: string }
   | { type: 'addFloor'; floor: { id: string; name: string; elevation: number; wallHeight?: number; slabThickness?: number } }
+  | { type: 'setFloor'; floorId: string; patch: FloorPatch }
+  | { type: 'deleteFloor'; floorId: string }
+  /** The point (usually a stairwell corner) that lines this floor up with the others. */
+  | { type: 'setReferencePoint'; floorId: string; x: number; y: number }
+  /** Move the floor so its reference point lands on the other floor's. */
+  | { type: 'alignFloor'; floorId: string; toFloorId: string }
   | { type: 'setWallHeight'; floorId: string; value: number }
   | { type: 'setRoomHeight'; floorId: string; roomId: string; value: number | null }
   | { type: 'addCorner'; floorId: string; corner: { id: string; x: number; y: number }; source?: Source }
@@ -42,6 +49,10 @@ export type CommandType = Command['type']
 const LABELS: Readonly<Record<CommandType, string>> = {
   renameProject: 'Rename project',
   addFloor: 'Add floor',
+  setFloor: 'Edit floor',
+  deleteFloor: 'Delete floor',
+  setReferencePoint: 'Set reference point',
+  alignFloor: 'Align floor',
   setWallHeight: 'Set wall height',
   setRoomHeight: 'Set room height',
   addCorner: 'Add corner',
