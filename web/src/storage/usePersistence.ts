@@ -52,13 +52,22 @@ export function usePersistence(store: StoreApi<ProjectState>, delayMs = SAVE_DEL
       if (!cancelled) setStatus(s)
     }
 
+    // one save at a time: a second one started on the same revision would be refused as a conflict
+    let saving = false
+    let again = false
     const saveNow = () => {
       clearTimeout(timer)
       timer = undefined
       if (stopped) return
+      if (saving) {
+        again = true
+        return
+      }
+      saving = true
       const project = store.getState().history.present
       saveProject(project, rev).then(
         (r) => {
+          saving = false
           if (r.kind === 'conflict') {
             stopped = true
             update('conflict')
@@ -67,9 +76,18 @@ export function usePersistence(store: StoreApi<ProjectState>, delayMs = SAVE_DEL
           rev = r.rev
           // a change made while this save ran keeps the tab dirty
           dirty = store.getState().history.present !== project
-          update(dirty ? 'saving' : 'saved')
+          if (again || dirty) {
+            again = false
+            if (dirty) saveNow()
+            else update('saved')
+            return
+          }
+          update('saved')
         },
-        () => update('error'),
+        () => {
+          saving = false
+          update('error')
+        },
       )
     }
     const onHidden = () => {

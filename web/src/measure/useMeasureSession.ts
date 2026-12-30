@@ -87,7 +87,7 @@ export function useMeasureSession({ project, floor, dispatch, enabled }: Args): 
 
   const resolve = (cause: Cause) => {
     if (!question || value === null) return
-    const fix = fixFor(floor.id, question, value, measurementId, cause)
+    const fix = fixFor(floor, question, value, measurementId, cause)
     if (fix.kind === 'reenter') {
       // ask the same question again, suggesting the value that would fit
       setOverride({ ...question, suggested: fix.suggested })
@@ -95,7 +95,10 @@ export function useMeasureSession({ project, floor, dispatch, enabled }: Args): 
       setPending(null)
       return
     }
-    apply(fix.commands, 'Measure')
+    if (dispatch({ type: 'batch', label: 'Measure', commands: fix.commands }).ok) {
+      reset()
+      if (fix.next) setOverride(fix.next)
+    }
   }
 
   return {

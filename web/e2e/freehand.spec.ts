@@ -1,6 +1,6 @@
 // W1-4 done when: a roughly drawn rectangle becomes four walls and one room (mouse and finger).
 import { expect, test } from '@playwright/test'
-import { strokeMm } from './helpers'
+import { drawChain, strokeMm } from './helpers'
 
 /** A wobbly hand-drawn rectangle about 4000 x 3000 mm, ending near where it started. */
 function roughRectangle(): [number, number][] {
@@ -42,4 +42,20 @@ test('a stroke that crosses itself is refused with a message', async ({ page }, 
   await strokeMm(page, testInfo, [...path, [0, 0]])
   await expect(page.getByRole('alert')).toContainText('crosses itself')
   await expect(page.locator('[data-wall-id]')).toHaveCount(0)
+})
+
+test('a stroke error goes away once the plan changes', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Freehand', exact: true }).click()
+  const bowTie: [number, number][] = [[0, 0], [4000, 3000], [4000, 0], [0, 3000], [0, 0]]
+  const path = bowTie.slice(1).flatMap(([bx, by], i) => {
+    const [ax, ay] = bowTie[i]!
+    return Array.from({ length: 15 }, (_, j): [number, number] => [ax + ((bx - ax) * j) / 15, ay + ((by - ay) * j) / 15])
+  })
+  await strokeMm(page, testInfo, [...path, [0, 0]])
+  await expect(page.getByRole('alert')).toContainText('crosses itself')
+  await page.getByRole('button', { name: 'Wall', exact: true }).click()
+  await drawChain(page, testInfo, [[0, 0], [3000, 0]])
+  await expect(page.locator('[data-wall-id]')).toHaveCount(1)
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })

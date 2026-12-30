@@ -80,8 +80,10 @@ test('two opposite walls that disagree are explained, and one tap fixes it', asy
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('[data-wall-id][data-state="confirmed"]')).toHaveCount(1)
   await expect(page.locator('[data-wall-id][data-state="asking"]')).toHaveCount(1)
-  // wall 1 is unsure again, so the loop will ask for it
-  await expect(page.locator('[data-wall-id]').first()).toHaveAttribute('data-state', /unsure|asking/)
+  // wall 1 is asked again straight away
+  await expect(page.getByRole('heading', { name: 'Measure wall 1' })).toBeVisible()
+  await expect(page.locator('[data-wall-id]').first()).toHaveAttribute('data-state', 'asking')
+  await expect(page.getByTestId('verified')).toHaveCount(0)
 })
 
 test('Backspace while measuring never deletes the wall selected while drawing', async ({ page }, testInfo) => {

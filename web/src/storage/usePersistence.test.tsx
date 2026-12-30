@@ -74,4 +74,24 @@ describe('usePersistence', () => {
     const r = await loadLastProject()
     expect(r.kind === 'loaded' && r.project.name).toBe('From A')
   })
+
+  it('one tab hidden then closed (two flushes back to back) never reports a conflict with itself', async () => {
+    const store = createProjectStore(blankProject('p-one'))
+    const { result } = renderHook(() => usePersistence(store, 60_000))
+    await waitFor(() => expect(result.current).toBe('saved'))
+    act(() => {
+      store.getState().dispatch({ type: 'renameProject', name: 'Before leaving' })
+    })
+    // browsers fire visibilitychange (hidden) and pagehide together on close or back/forward
+    window.dispatchEvent(new Event('pagehide'))
+    window.dispatchEvent(new Event('pagehide'))
+    await waitFor(() => expect(result.current).toBe('saved'))
+    act(() => {
+      store.getState().dispatch({ type: 'renameProject', name: 'After coming back' })
+    })
+    window.dispatchEvent(new Event('pagehide'))
+    await waitFor(() => expect(result.current).toBe('saved'))
+    const r = await loadLastProject()
+    expect(r.kind === 'loaded' && r.project.name).toBe('After coming back')
+  })
 })

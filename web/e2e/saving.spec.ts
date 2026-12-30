@@ -75,3 +75,23 @@ test('a second tab that saves on top of the first is told so, and nothing is los
   await expect(fresh.getByTestId('save-status')).toHaveText('Saved on this device')
   await expect(fresh.locator('[data-wall-id]')).toHaveCount(5)
 })
+
+test('leaving and coming back in one tab (hidden, then pagehide) keeps saving', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Wall', exact: true }).click()
+  await drawChain(page, testInfo, [[0, 0], [4000, 0], [4000, 3000], [0, 3000], [0, 0]])
+  await expect(page.getByTestId('save-status')).toHaveText('Saved on this device')
+  await drawChain(page, testInfo, [[0, 0], [2000, 1500]])
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(page.getByTestId('save-status')).toHaveText('Saved on this device')
+  await drawChain(page, testInfo, [[4000, 0], [2000, 1500]])
+  await expect(page.getByTestId('save-status')).toHaveText('Saved on this device')
+  await page.reload()
+  await expect(page.locator('[data-wall-id]')).toHaveCount(6)
+})
