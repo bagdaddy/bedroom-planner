@@ -21,7 +21,7 @@ export type Uncertainty = {
 }
 
 /** ∂(distance a–b)/∂x as a dense vector. */
-function distanceGradient(problem: Problem, floor: Floor, a: string, b: string): Float64Array {
+export function distanceGradient(problem: Problem, floor: Floor, a: string, b: string): Float64Array {
   const g = new Float64Array(problem.vars.length * 2)
   const index = new Map(problem.vars.map((id, i) => [id, i]))
   const pos = new Map(floor.corners.map((c) => [c.id, c]))

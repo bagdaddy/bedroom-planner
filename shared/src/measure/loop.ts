@@ -2,7 +2,8 @@
 // Greedy: each next question is the one that leaves the fewest dimensions unsure.
 import type { Floor, Wall } from '../model/schema'
 import { deriveRooms } from '../rooms/rooms'
-import { covarianceAfter, distanceSigma, uncertainty, type Candidate, type Uncertainty } from '../solver/uncertainty'
+import type { Matrix } from 'ml-matrix'
+import { covarianceAfter, distanceGradient, TYPED_SIGMA_MM, uncertainty, type Candidate } from '../solver/uncertainty'
 
 /** 1σ a dimension must reach, mm (brief: ±10 on walls that carry furniture, ±30 elsewhere). */
 export const FURNITURE_TARGET_MM = 10
@@ -60,19 +61,55 @@ function watched(floor: Floor): Watched[] {
 /** Lexicographic: fewer unsure dimensions, then fewer diagonals (walls are easier to measure), then less excess. */
 type Score = { unsure: number; diagonals: number; excess: number }
 
-function score(floor: Floor, base: Uncertainty, items: readonly Watched[], chosen: readonly Candidate[]): Score & { keys: string[] } {
-  const diagonals = chosen.filter((c) => !('wallId' in c)).length
-  const C = covarianceAfter(floor, chosen, base)
+/** A watched dimension or a candidate, with its gradient over the corner coordinates. */
+type Vec = Float64Array
+
+function matVec(C: Matrix, g: Vec): Vec {
+  const out = new Float64Array(g.length)
+  for (let i = 0; i < g.length; i++) {
+    let s = 0
+    for (let j = 0; j < g.length; j++) if (g[j] !== 0) s += C.get(i, j) * g[j]!
+    out[i] = s
+  }
+  return out
+}
+
+const dot = (a: Vec, b: Vec) => {
+  let s = 0
+  for (let i = 0; i < a.length; i++) s += a[i]! * b[i]!
+  return s
+}
+
+/** The plan's state for one covariance: each watched item's variance and C·h, ready for scoring. */
+type State = { C: Matrix; variance: number[]; Ch: Vec[] }
+
+function stateOf(C: Matrix, grads: readonly Vec[]): State {
+  const Ch = grads.map((h) => matVec(C, h))
+  return { C, Ch, variance: grads.map((h, i) => Math.max(0, dot(h, Ch[i]!))) }
+}
+
+function scoreVariances(items: readonly Watched[], variance: (i: number) => number, diagonals: number): Score & { keys: string[] } {
   const keys: string[] = []
   let excess = 0
-  for (const it of items) {
-    const s = distanceSigma(floor, base, it.a, it.b, C)
+  items.forEach((it, i) => {
+    const s = Math.sqrt(Math.max(0, variance(i)))
     if (s > it.target) {
       keys.push(it.key)
       excess += s - it.target
     }
-  }
+  })
   return { unsure: keys.length, diagonals, excess, keys }
+}
+
+/**
+ * Score after also measuring the candidate with gradient g (typed, variance σ²): one exact
+ * Sherman–Morrison step from the current covariance, hᵀC'h = hᵀCh − (hᵀCg)² / (σ² + gᵀCg).
+ * Only ever one step: after a question is chosen the covariance is inverted afresh.
+ */
+function scoreWith(items: readonly Watched[], grads: readonly Vec[], st: State, g: Vec, diagonals: number): Score & { keys: string[] } {
+  const Cg = matVec(st.C, g)
+  const denom = TYPED_SIGMA_MM * TYPED_SIGMA_MM + Math.max(0, dot(g, Cg))
+  return scoreVariances(items, (i) => st.variance[i]! - dot(grads[i]!, Cg) ** 2 / denom, diagonals)
 }
 
 const better = (x: Score, y: Score) =>
@@ -92,33 +129,47 @@ export function measurePlan(floor: Floor, skipped: ReadonlySet<string> = new Set
   if (floor.walls.length === 0) return { questions: [], unsure: [] }
   const base = uncertainty(floor)
   const items = watched(floor)
+  const grads = items.map((it) => distanceGradient(base.problem, floor, it.a, it.b))
   const measured = new Set(floor.measurements.map((m) => [m.a, m.b].sort().join('~')))
-  const pool: { cand: Candidate; question: Question }[] = [
+  const pool: { cand: Candidate; question: Question; g: Vec }[] = [
     ...floor.walls
       .filter((w) => !w.length.confirmed && !skipped.has(w.id))
-      .map((w) => ({ cand: { wallId: w.id }, question: { kind: 'wall' as const, wallId: w.id, suggested: Math.round(w.length.value) } })),
+      .map((w) => ({ cand: { wallId: w.id }, question: { kind: 'wall' as const, wallId: w.id, suggested: Math.round(w.length.value) }, g: distanceGradient(base.problem, floor, w.from, w.to) })),
     ...items
       .filter((it) => it.key.includes('~') && !skipped.has(it.key) && !measured.has(it.key))
-      .map((it) => ({ cand: { a: it.a, b: it.b }, question: { kind: 'diagonal' as const, a: it.a, b: it.b, suggested: Math.round(distance(floor, it.a, it.b)) } })),
+      .map((it) => ({ cand: { a: it.a, b: it.b }, question: { kind: 'diagonal' as const, a: it.a, b: it.b, suggested: Math.round(distance(floor, it.a, it.b)) }, g: distanceGradient(base.problem, floor, it.a, it.b) })),
   ]
-  const start = score(floor, base, items, [])
+  let st = stateOf(base.covariance, grads)
+  const start = scoreVariances(items, (i) => st.variance[i]!, 0)
   const chosen: typeof pool = []
   let current: Score = start
   while (current.unsure > 0) {
     let best: { entry: (typeof pool)[number]; s: Score } | null = null
+    const diagonals = chosen.filter((c) => !('wallId' in c.cand)).length
     for (const entry of pool) {
       if (chosen.includes(entry)) continue
-      const s = score(floor, base, items, [...chosen.map((c) => c.cand), entry.cand])
+      const s = scoreWith(items, grads, st, entry.g, diagonals + ('wallId' in entry.cand ? 0 : 1))
       if (!best || better(s, best.s)) best = { entry, s }
     }
     if (!best || !gains(best.s, current)) break
     chosen.push(best.entry)
-    current = best.s
+    // re-invert from the information matrix, so one-step updates never pile up rounding
+    st = stateOf(covarianceAfter(floor, chosen.map((c) => c.cand), base), grads)
+    current = scoreVariances(items, (i) => st.variance[i]!, diagonals + ('wallId' in best.entry.cand ? 0 : 1))
   }
   return { questions: chosen.map((c) => c.question), unsure: start.keys }
 }
 
+/** Wall ids and diagonal keys not yet within their target: one uncertainty pass, no planning. */
+export function unsureDimensions(floor: Floor): string[] {
+  if (floor.walls.length === 0) return []
+  const base = uncertainty(floor)
+  const items = watched(floor)
+  const st = stateOf(base.covariance, items.map((it) => distanceGradient(base.problem, floor, it.a, it.b)))
+  return scoreVariances(items, (i) => st.variance[i]!, 0).keys
+}
+
 /** Verified: there are walls, and none (and no room diagonal) is still unsure. */
 export function isVerified(floor: Floor): boolean {
-  return floor.walls.length > 0 && measurePlan(floor).unsure.length === 0
+  return floor.walls.length > 0 && unsureDimensions(floor).length === 0
 }

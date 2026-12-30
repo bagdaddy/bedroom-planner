@@ -61,3 +61,21 @@ export function door(id: string, anchorCorner: string, offset: number, width = 8
     head: 2100,
   }
 }
+
+/** n × n rooms of 3000 mm, slightly jittered; walls h{col}_{row} and v{col}_{row}; 2n(n+1) walls. */
+export function gridFloor(n: number, typedValue: (id: string) => number | null): Floor {
+  const jitter = (i: number) => 25 * Math.sin(i * 1.9)
+  const corners = Array.from({ length: (n + 1) * (n + 1) }, (_, k) => {
+    const col = k % (n + 1)
+    const row = Math.floor(k / (n + 1))
+    return { id: `p${col}_${row}`, x: col * 3000 + jitter(k), y: row * 3000 + jitter(k + 11), angle: dim(90, 'sketch') }
+  })
+  const wall = (id: string, from: string, to: string) => {
+    const v = typedValue(id)
+    return { id, from, to, length: v === null ? dim(3000, 'sketch') : dim(v, 'typed'), thickness: dim(100, 'sketch'), carriesFurniture: false, openings: [] }
+  }
+  const walls = []
+  for (let row = 0; row <= n; row++) for (let col = 0; col < n; col++) walls.push(wall(`h${col}_${row}`, `p${col}_${row}`, `p${col + 1}_${row}`))
+  for (let col = 0; col <= n; col++) for (let row = 0; row < n; row++) walls.push(wall(`v${col}_${row}`, `p${col}_${row}`, `p${col}_${row + 1}`))
+  return { ...polygonFloor([[0, 0], [1, 0], [1, 1]]), corners, walls }
+}
