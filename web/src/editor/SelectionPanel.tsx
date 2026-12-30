@@ -2,6 +2,7 @@
 import type { Command, Floor, Project } from '@designi/shared'
 import { deriveRooms } from '@designi/shared'
 import { findSelected } from './selection'
+import { OpeningFields } from './OpeningFields'
 import type { DispatchResult } from '../store/projectStore'
 
 type Props = {
@@ -14,7 +15,7 @@ type Props = {
 
 const mm = (v: number) => `${Math.round(v).toLocaleString('lt-LT')} mm`
 
-export function SelectionPanel({ project, floor, selectedId, onDelete }: Props) {
+export function SelectionPanel({ project, floor, selectedId, onDelete, dispatch }: Props) {
   const rooms = deriveRooms(floor)
   const doors = floor.walls.reduce((n, w) => n + w.openings.filter((o) => o.kind === 'door').length, 0)
   const selected = selectedId ? findSelected(project, selectedId) : null
@@ -39,6 +40,7 @@ export function SelectionPanel({ project, floor, selectedId, onDelete }: Props) 
               {selected.kind === 'opening' && <span className="mono">{selected.opening.kind}, {mm(selected.opening.width.value)}</span>}
               <button type="button" className="btn-secondary" onClick={onDelete}>Delete</button>
             </div>
+            {selected.kind === 'opening' && <OpeningFields opening={selected.opening} wall={selected.wall} dispatch={dispatch} />}
           </section>
         )}
       </div>

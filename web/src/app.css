@@ -90,3 +90,9 @@
   font-size: 14px;
   box-shadow: var(--shadow);
 }
+
+.field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.field-input { display: inline-flex; align-items: center; gap: 6px; }
+.field-input input { width: 96px; min-height: var(--touch); padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 16px; text-align: right; background: #fff; color: var(--ink); }
+.field-input input:focus-visible { outline: 3px solid var(--wall-active); outline-offset: 1px; }
+.small { font-size: 13px; }

@@ -8,6 +8,7 @@ import { usePointerGestures } from './usePointerGestures'
 import { DEFAULT_VIEW, pan, toScreen, toWorld, zoomAt, type View } from './viewport'
 import { planWallClick } from './wallTool'
 import { planFreehand } from './freehandTool'
+import { planOpeningTap } from './openingTool'
 import { newId } from './ids'
 import { Toolbar, type Tool } from './Toolbar'
 import { SelectionPanel } from './SelectionPanel'
@@ -58,6 +59,11 @@ export function Editor({ store, floorId }: { store: StoreApi<ProjectState>; floo
       if (tool === 'wall') {
         const click = planWallClick(floor, world, radiusMm, chain, newId)
         if (run(click.commands, 'Draw wall')) setChain(click.ends ? null : click.cornerId)
+        return
+      }
+      if (tool === 'door' || tool === 'window') {
+        const cmd = planOpeningTap(floor, world, radiusMm, tool, newId)
+        if (cmd?.type === 'addOpening' && run([cmd], 'Add opening')) setSelectedId(cmd.opening.id)
         return
       }
       const hitKind = target.getAttribute('data-hit')
