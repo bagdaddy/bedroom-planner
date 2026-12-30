@@ -269,3 +269,35 @@ describe('mergeWalls', () => {
     expect(floor(p).measurements).toEqual([])
   })
 })
+
+describe('W1-5: openings stay attached when their wall moves or changes length', () => {
+  /** w1 (c1 -> c2, 4000 mm) with a sketched door 1000 mm from c1 and a typed window 300 mm from c2. */
+  function withOpenings() {
+    let p = ok(rectangle(4000, 3000), { type: 'addOpening', wallId: 'w1', opening: door('d1', 'c1', 1000) })
+    p = ok(p, { type: 'addOpening', wallId: 'w1', opening: { ...door('win', 'c2', 300, 1200), kind: 'window', sill: 900, offset: { value: 300, source: 'typed', confidence: 1, toleranceMm: 5, confirmed: true } } })
+    return p
+  }
+  const op = (p: Project, id: string) => wall(p, 'w1').openings.find((o) => o.id === id)!
+
+  it('moving a corner stretches the wall: sketched offsets keep their proportion, typed stay pinned, widths never change', () => {
+    const p = ok(withOpenings(), { type: 'moveCorner', cornerId: 'c2', x: 5000, y: 0 })
+    expect(wall(p, 'w1').length.value).toBeCloseTo(5000, 6)
+    expect(op(p, 'd1').offset.value).toBeCloseTo(1250, 6)
+    expect(op(p, 'win').offset.value).toBe(300)
+    expect(op(p, 'd1').width.value).toBe(800)
+    expect(op(p, 'win').width.value).toBe(1200)
+  })
+
+  it('typing a shorter length keeps both on the wall', () => {
+    const p = ok(withOpenings(), { type: 'setLength', wallId: 'w1', value: 3000, source: 'typed' })
+    expect(op(p, 'd1').offset.value).toBeCloseTo(750, 6)
+    expect(op(p, 'win').offset.value).toBe(300)
+  })
+
+  it('moving the whole wall sideways keeps openings on it, at the same offsets', () => {
+    let p = withOpenings()
+    p = ok(p, { type: 'batch', label: 'Move wall', commands: [{ type: 'moveCorner', cornerId: 'c1', x: 0, y: -500 }, { type: 'moveCorner', cornerId: 'c2', x: 4000, y: -500 }] })
+    expect(op(p, 'd1').offset.value).toBeCloseTo(1000, 6)
+    expect(op(p, 'win').offset.value).toBe(300)
+  })
+})
