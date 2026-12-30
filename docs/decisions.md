@@ -85,3 +85,6 @@ Decisions made while building, beyond those in section 11 of the brief. One line
   - Why: two tabs must never silently overwrite each other. Merging edits from two tabs is out of scope for Phase 1.
 - **When the page is hidden or closed with a save still pending, the plan is also written to localStorage.** On the next start it is recovered, but only on top of the same revision.
   - Why: an IndexedDB write started in `pagehide` may never commit. localStorage writes at once.
+- **Freehand refuses a stroke that crosses itself or runs through an existing wall, and says why.** A stroke ending on a door or window gets its own message too. Unexpected errors are no longer caught silently.
+  - Why: crossing walls without a corner where they meet break room derivation. Splitting walls where a stroke crosses them is a later improvement.
+  - Open: the wall tool can still draw one wall across another. `crossingWalls` in shared is ready for it.

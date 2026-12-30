@@ -37,7 +37,9 @@ function hand(vertices: P[]): P[] {
 }
 
 function stroke(p: Project, points: P[], makeId = counterIds()): Project {
-  const commands = planFreehand(p, 'f1', points, 150, makeId)
+  const r0 = planFreehand(p, 'f1', points, 150, makeId)
+  if (!r0.ok) throw new Error(r0.error)
+  const commands = r0.commands
   if (commands.length === 0) return p
   const r = applyCommand(p, { type: 'batch', label: 'Draw freehand', commands } as Command)
   if (!r.ok) throw new Error(r.error)
@@ -73,6 +75,40 @@ describe('planFreehand', () => {
   })
 
   it('a scribble or a tap adds nothing', () => {
-    expect(planFreehand(emptyProject(), 'f1', [{ x: 0, y: 0 }, { x: 20, y: 10 }], 150, counterIds())).toEqual([])
+    expect(planFreehand(emptyProject(), 'f1', [{ x: 0, y: 0 }, { x: 20, y: 10 }], 150, counterIds())).toEqual({ ok: true, commands: [] })
+  })
+
+  const room = (ids = counterIds()) => stroke(emptyProject(), hand([{ x: 0, y: 0 }, { x: 4000, y: 0 }, { x: 4000, y: 3000 }, { x: 0, y: 3000 }, { x: 0, y: 0 }]), ids)
+
+  it('a stroke ending on a door says why it was not drawn (it used to vanish silently)', () => {
+    const ids = counterIds()
+    let p = room(ids)
+    const top = p.floors[0]!.walls.find((w) => {
+      const c = p.floors[0]!.corners
+      const a = c.find((x) => x.id === w.from)!
+      const b = c.find((x) => x.id === w.to)!
+      return Math.abs(a.y) < 1 && Math.abs(b.y) < 1
+    })!
+    const r = applyCommand(p, { type: 'addOpening', wallId: top.id, opening: { id: 'd1', kind: 'door', anchorCorner: top.from, offset: { value: 1600, source: 'sketch', confidence: 0, toleranceMm: 400, confirmed: false }, width: { value: 800, source: 'sketch', confidence: 0, toleranceMm: 200, confirmed: false }, sill: 0, head: 2100 } })
+    if (!r.ok) throw new Error(r.error)
+    p = r.project
+    const plan = planFreehand(p, 'f1', hand([{ x: 2000, y: 1500 }, { x: 2000, y: 0 }]), 150, ids)
+    expect(plan.ok).toBe(false)
+    if (plan.ok) return
+    expect(plan.error).toMatch(/door or window/)
+    expect(plan.error).not.toMatch(/w\d|d1/)
+  })
+
+  it('a stroke that crosses itself is refused with a message, not turned into crossing walls', () => {
+    const bowTie = hand([{ x: 0, y: 0 }, { x: 4000, y: 3000 }, { x: 4000, y: 0 }, { x: 0, y: 3000 }, { x: 0, y: 0 }])
+    const plan = planFreehand(emptyProject(), 'f1', bowTie, 150, counterIds())
+    expect(plan).toEqual({ ok: false, error: expect.stringMatching(/crosses itself/) })
+  })
+
+  it('a stroke straight across an existing wall is refused with a message', () => {
+    const ids = counterIds()
+    const p = room(ids)
+    const plan = planFreehand(p, 'f1', hand([{ x: 2000, y: 1500 }, { x: 2000, y: -1500 }]), 150, ids)
+    expect(plan).toEqual({ ok: false, error: expect.stringMatching(/crosses a wall/) })
   })
 })

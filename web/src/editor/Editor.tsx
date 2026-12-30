@@ -40,6 +40,8 @@ export function Editor({ store, floorId, mode = 'draw', onExport = () => {} }: E
   const [view, setView] = useState<View>(DEFAULT_VIEW)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [chain, setChain] = useState<string | null>(null)
+  // why the last tool action did nothing, when the store did not refuse a command itself
+  const [toolError, setToolError] = useState<string | null>(null)
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null)
   const [drag, setDrag] = useState<Drag>(null)
   /** The freehand stroke being drawn, in world mm. */
@@ -107,6 +109,7 @@ export function Editor({ store, floorId, mode = 'draw', onExport = () => {} }: E
       }
       if (tool === 'freehand') {
         setStroke([world])
+        setToolError(null)
         return true
       }
       const t = hitTest(floor, world, radiusMm)
@@ -135,7 +138,11 @@ export function Editor({ store, floorId, mode = 'draw', onExport = () => {} }: E
       }
     },
     onDragEnd: () => {
-      if (stroke) run(planFreehand(project, floor.id, stroke, radiusMm, newId), 'Draw freehand')
+      if (stroke) {
+        const plan = planFreehand(project, floor.id, stroke, radiusMm, newId)
+        if (plan.ok) run(plan.commands, 'Draw freehand')
+        setToolError(plan.ok ? null : plan.error)
+      }
       setStroke(null)
       if (drag) run([{ type: 'moveCorner', cornerId: drag.cornerId, x: Math.round(drag.x), y: Math.round(drag.y) }], 'Move corner')
       setDrag(null)
@@ -222,7 +229,7 @@ export function Editor({ store, floorId, mode = 'draw', onExport = () => {} }: E
           )}
           {rubber && <line x1={rubber.a.x} y1={rubber.a.y} x2={rubber.b.x} y2={rubber.b.y} stroke="var(--wall-active)" strokeWidth={3} strokeDasharray="6 6" pointerEvents="none" />}
         </svg>
-        {lastError && <p role="alert" className="error-toast">{lastError}</p>}
+        {(toolError ?? lastError) && <p role="alert" className="error-toast">{toolError ?? lastError}</p>}
         {!measuring && <Toolbar
           tool={tool}
           onTool={(t) => {
