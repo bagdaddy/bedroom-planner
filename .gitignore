@@ -15,3 +15,4 @@ private-fixtures/
 app/ios/
 app/android/
 .vercel
+__pycache__/
